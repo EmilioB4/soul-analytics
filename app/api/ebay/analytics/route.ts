@@ -1,3 +1,4 @@
+import {reportedSaleFees} from '../../../../lib/ebay-sale-fees';
 import {NextRequest,NextResponse} from 'next/server';
 import {owner,db} from '../../../../lib/tiktok';
 import {summarizeEbay} from '../../../../lib/ebay-orders';
@@ -20,6 +21,7 @@ export async function GET(req:NextRequest){try{
  const transactions=financial.map(r=>r.data as EbayTransaction),sync=snapshot.data;
  const nextDay=new Date(range.end+'T12:00:00Z');nextDay.setUTCDate(nextDay.getUTCDate()+1);
  const covered=financePeriodCovered(sync,newYorkMidnight(range.start),newYorkMidnight(nextDay.toISOString().slice(0,10)),newYorkMidnight(ebayDateRange('today').end));
+ const orderIdSet=new Set(orders.map(o=>o.order_id));
  const accounting=summarizeFinances(transactions,raw as AccountingOrder[],costs,range.start,range.end,covered);
- return NextResponse.json({connected:true,orders,costs,range,lastSync:connection.data.last_sync_at,financeSync:sync,accounting,series:buildEbaySeries(transactions,raw as AccountingOrder[],costs,range.start,range.end,accounting.profit!==null),transactions:transactions.filter(t=>day(t.date)>=range.start&&day(t.date)<=range.end).sort((a,b)=>b.date.localeCompare(a.date)),totals:summarizeEbay(orders,costs)});
+ return NextResponse.json({connected:true,orders,costs,range,orderFees:Object.fromEntries(Object.entries(reportedSaleFees(transactions)).filter(([id])=>orderIdSet.has(id))),lastSync:connection.data.last_sync_at,financeSync:sync,accounting,series:buildEbaySeries(transactions,raw as AccountingOrder[],costs,range.start,range.end,accounting.profit!==null),transactions:transactions.filter(t=>day(t.date)>=range.start&&day(t.date)<=range.end).sort((a,b)=>b.date.localeCompare(a.date)),totals:summarizeEbay(orders,costs)});
 }catch(e){return NextResponse.json({error:e instanceof Error?e.message:'eBay overview unavailable.'},{status:503});}}

@@ -1,5 +1,5 @@
 import type {EbayOrder} from './ebay-orders';
-export type EbayTransaction={id:string;type:string;date:string;orderId:string|null;signedCents:number;feeCents:number|null;feeType:string|null;fees:{type:string;cents:number}[]};
+export type EbayTransaction={id:string;type:string;date:string;orderId:string|null;signedCents:number;feeCents:number|null;feeBasisCents?:number|null;feeType:string|null;fees:{type:string;cents:number}[]};
 export type AccountingOrder={order_id:string;data:EbayOrder;shipping_cost:number|null;shipping_mode?:string|null;packaging_cost?:number|null};
 const object=(v:unknown):Record<string,any>=>v!==null&&typeof v==='object'&&!Array.isArray(v)?v as Record<string,any>:{};
 export function cents(value:unknown){
@@ -12,7 +12,7 @@ export function parseEbayTransaction(raw:unknown):EbayTransaction{
  const sign=row.bookingEntry==='CREDIT'?1:-1,fees:{type:string;cents:number}[]=[];
  if(row.orderLineItems!=null&&!Array.isArray(row.orderLineItems))throw Error('Invalid eBay fee breakdown.');
  for(const line of row.orderLineItems||[]){if(line.marketplaceFees!=null&&!Array.isArray(line.marketplaceFees))throw Error('Invalid eBay fees.');for(const fee of line.marketplaceFees||[])fees.push({type:typeof fee.feeType==='string'?fee.feeType:'OTHER',cents:cents(fee.amount)});}
- return {id:row.transactionId,type:row.transactionType,date:new Date(row.transactionDate).toISOString(),orderId:typeof row.orderId==='string'&&row.orderId?row.orderId:null,signedCents:sign*cents(row.amount),feeCents:row.totalFeeAmount==null?null:cents(row.totalFeeAmount),feeType:typeof row.feeType==='string'?row.feeType:null,fees};
+ return {id:row.transactionId,type:row.transactionType,date:new Date(row.transactionDate).toISOString(),orderId:typeof row.orderId==='string'&&row.orderId?row.orderId:null,signedCents:sign*cents(row.amount),feeCents:row.totalFeeAmount==null?null:cents(row.totalFeeAmount),feeBasisCents:row.totalFeeBasisAmount==null?null:cents(row.totalFeeBasisAmount),feeType:typeof row.feeType==='string'?row.feeType:null,fees};
 }
 export async function fetchFinanceWindow(get:(path:string)=>Promise<any>,start:string,end:string){
  const rows:EbayTransaction[]=[];let offset=0,total:number|undefined;
