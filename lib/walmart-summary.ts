@@ -1,0 +1,17 @@
+import {allocateWalmartFees,settlementFees,type WalmartFee,type WalmartTransaction} from './walmart-finance';
+import {feeReserves,type ReserveSale,type FeeProfile} from './walmart-fee-reserves';
+import {walmartRefundAccounting} from './walmart-refund-accounting';
+import {walmartPricingReview,type WalmartOrderPricing} from './walmart-order-pricing';
+import type {WalmartReturn,ReturnRecovery} from './walmart-returns';
+import type {ChannelSummary} from './combined-analytics';
+export function walmartSummary(input:{sales:(ReserveSale&{pricing?:WalmartOrderPricing|null})[];fees:WalmartFee[];costs:{sku:string;unit_cogs:number}[];settlements:WalmartTransaction[];profiles:FeeProfile[];returns:WalmartReturn[];recoveries:ReturnRecovery[];financeReady:boolean;returnsReady:boolean;start:string;end:string}):ChannelSummary{
+ const {sales,fees,costs,settlements,profiles,start,end}=input,selected=sales.filter(s=>s.order_date>=start&&s.order_date<=end),allFees=[...fees,...settlementFees(settlements)];
+ const allocation=allocateWalmartFees(sales,allFees,start,'All',end),reserves=feeReserves(selected,allocation.included,profiles,sales,allFees);
+ const refunds=walmartRefundAccounting(input.returns,settlements,sales,input.recoveries,start,end),costMap=new Map(costs.map(c=>[c.sku,Number(c.unit_cogs)]));
+ const shipping=settlements.filter(t=>t.kind==='sale'&&/shipping/i.test(t.fee_type)&&t.posted_date>=start&&t.posted_date<=end).reduce((n,t)=>n+Number(t.amount),0);
+ const revenue=selected.reduce((n,s)=>n+Number(s.revenue),0)-refunds.total+shipping,cogs=selected.reduce((n,s)=>n+(costMap.get(s.sku)||0)*Number(s.quantity),0)-refunds.recoveredCost;
+ const missing=selected.some(s=>!costMap.has(s.sku)),review=walmartPricingReview(selected,settlements),unknown=settlements.some(t=>t.kind==='unknown'),deductions=allocation.total+reserves.total;
+ const ready=input.financeReady&&!review&&!unknown&&!missing,dates=new Map<string,number>();for(const s of selected)dates.set(s.order_date,(dates.get(s.order_date)||0)+Number(s.revenue));
+ const round=(n:number)=>Math.round((n+Number.EPSILON)*100)/100;
+ return {id:'walmart',name:'Walmart',available:true,active:sales.length>0||fees.length>0||settlements.length>0,sales:round(revenue),orders:new Set(selected.map(s=>s.order_id)).size,cogs:missing?null:round(cogs),deductions:round(deductions),profit:ready?round(revenue-cogs-deductions):null,partial:!ready||!input.returnsReady||reserves.total!==0,notes:[...(!input.financeReady?['Settlement imports unavailable.']:[]),...(!input.returnsReady?['Refund lookup incomplete; known settlement refunds included.']:[]),...(missing?['Product costs are missing.']:[]),...(review?['Funding details need reconciliation.']:[]),...(unknown?['Unclassified settlement activity needs review.']:[]),...(reserves.total!==0?['Includes estimated fees until actual charges arrive.']:[]),'Sales include known refunds and reported shipping; chart shows original merchandise sales.'],series:[...dates].map(([date,amount])=>({date,amount:round(amount)}))};
+}
