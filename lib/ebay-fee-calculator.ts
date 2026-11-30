@@ -12,3 +12,11 @@ export function calculateEbayFees(i:EbayFeeInputs, preset?:{finalValue:number;or
  const sellingFees=round(finalValue+orderFee+ads+extra+i.insertion+automaticInsertion+i.feeTax),expenses=round(sellingFees+i.label+i.packaging+i.other),receive=round(revenue-expenses),profit=round(receive-i.cost);
  return {automaticInsertion,revenue,feeBase,finalValue,orderFee,ads,extra,sellingFees,expenses,receive,profit,roi:i.cost?profit/i.cost*100:null,margin:profit/revenue*100,breakEvenBuy:receive};
 }
+
+// Repeat the already-priced single-unit order. Do not apply one fee tier or
+// one fixed charge to the combined revenue of independent orders.
+export function projectEbayOrders(result:ReturnType<typeof calculateEbayFees>,orders:number){
+ if(!Number.isSafeInteger(orders)||orders<1||orders>100000)throw Error('Enter a whole number of orders between 1 and 100,000.');
+ const multiply=(amount:number)=>round(amount*orders);
+ return {orders,units:orders,revenue:multiply(result.revenue),sellingFees:multiply(result.sellingFees),expenses:multiply(result.expenses),productCost:multiply(round(result.receive-result.profit)),receive:multiply(result.receive),profit:multiply(result.profit)};
+}
