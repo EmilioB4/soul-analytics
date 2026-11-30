@@ -1,0 +1,27 @@
+name: Combined analytics validation
+on:
+  pull_request:
+    paths:
+      - 'app/CombinedAnalytics*'
+      - 'app/SidebarGroups*'
+      - 'app/page.tsx'
+      - 'app/api/combined/**'
+      - 'app/api/ebay/analytics/**'
+      - 'lib/combined-analytics.ts'
+      - 'lib/walmart-summary.ts'
+      - 'tests/combined*'
+      - 'tests/walmart-combined*'
+      - '.github/workflows/combined-analytics.yml'
+permissions:
+  contents: read
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm install --no-package-lock
+      - run: node --experimental-strip-types --test tests/combined-analytics.test.mjs tests/combined-routes.test.mjs tests/walmart-combined-summary.test.mjs tests/ebay-routes.test.mjs
+      - run: npm run build
