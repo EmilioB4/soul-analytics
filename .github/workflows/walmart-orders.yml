@@ -3,6 +3,9 @@ on:
   pull_request:
     paths:
       - 'app/WalmartDashboard.tsx'
+      - 'app/WalmartProductPerformance*'
+      - 'lib/walmart-product-performance.ts'
+      - 'tests/walmart-product-performance.test.mjs'
       - 'app/WalmartDailyOrders.tsx'
       - 'app/api/walmart/sync/**'
       - 'lib/walmart.ts'
@@ -25,7 +28,7 @@ jobs:
         with:
           node-version: 22
       - run: npm install --no-package-lock
-      - run: node --experimental-strip-types --test tests/walmart.test.mjs tests/walmart-order-pricing.test.mjs tests/walmart-pricing-sync.test.mjs
+      - run: node --experimental-strip-types --test tests/walmart-product-performance.test.mjs tests/walmart.test.mjs tests/walmart-order-pricing.test.mjs tests/walmart-pricing-sync.test.mjs
       - run: node scripts/validate-walmart-order-pricing.cjs
       - run: node scripts/validate-walmart-daily-summary.cjs
       - run: npm run test:isolation
