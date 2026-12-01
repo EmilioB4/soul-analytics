@@ -31,7 +31,7 @@ export function expectedFees(sale:ReserveSale,profile:FeeAssumptions):Record<Fee
  const wfs=sale.fulfillment==='WFS'||sale.fulfillment==='Unknown';
  return {referral:Math.max(0,Number(sale.revenue))*profile.referral_pct/100,fulfillment:wfs?q*profile.fulfillment_unit*factor:0,prep:wfs?q*profile.prep_unit*factor:0,inbound:wfs?q*profile.inbound_unit*factor:0,storage:wfs?q*profile.storage_unit*factor:0};
 }
-export function feeReserves(sales:ReserveSale[],actual:WalmartFee[],profiles:FeeProfile[]=[],historySales:ReserveSale[]=sales,historyFees:WalmartFee[]=actual){
+function calculateReserves(sales:ReserveSale[],actual:WalmartFee[],profiles:FeeProfile[],historySales:ReserveSale[],historyFees:WalmartFee[],comparePreviousRule:boolean){
  profiles=normalizeFeeProfiles(profiles);
  const samples=new Map<string,number[]>();
  const historyByOrder=new Map<string,ReserveSale[]>();for(const sale of historySales){const group=historyByOrder.get(sale.order_id)||[];group.push(sale);historyByOrder.set(sale.order_id,group);}
@@ -40,7 +40,7 @@ export function feeReserves(sales:ReserveSale[],actual:WalmartFee[],profiles:Fee
  for(const {sale,category,amount,quantity} of grouped.values()){if(quantity<=0&&Number(sale.quantity)>1)continue;const qty=quantity>0?quantity:Number(sale.quantity);const denominator=category==='referral'?Number(sale.revenue)*qty/Number(sale.quantity)/100:qty;if(denominator<=0)continue;const key=JSON.stringify([sale.sku,sale.fulfillment,category]);const values=samples.get(key)||[];values.push(amount/denominator);samples.set(key,values);}
  const evidence:{sku:string;fulfillment:string;category:FeeComponent;rate:number;source:string;samples:number}[]=[];
  const calibrated=(sale:ReserveSale)=>{const profile={...assumptionsFor(sale.sku,profiles)},override=profiles.some(p=>p.sku===sale.sku);for(const category of feeComponents){const values=[...(samples.get(JSON.stringify([sale.sku,sale.fulfillment,category]))||[])].sort((a,b)=>a-b);const key=category==='referral'?'referral_pct':`${category}_unit` as keyof FeeAssumptions;// Referral discounts can be order-specific incentives. Keep posted amounts on their original orders; do not spread them to pending sales.
- const learned=!override&&category!=='referral'&&values.length>0;if(learned){const mid=Math.floor(values.length/2);profile[key]=values.length%2?values[mid]:(values[mid-1]+values[mid])/2;}if(!evidence.some(e=>e.sku===sale.sku&&e.fulfillment===sale.fulfillment&&e.category===category))evidence.push({sku:sale.sku,fulfillment:sale.fulfillment,category,rate:profile[key],source:override?'SKU setting':learned?'matched settlement median':profiles.some(p=>p.sku==='*')?'saved default setting':'fallback setting',samples:values.length});}return profile;};
+ const learned=!override&&(category!=='referral'||comparePreviousRule)&&values.length>0;if(learned){const mid=Math.floor(values.length/2);profile[key]=values.length%2?values[mid]:(values[mid-1]+values[mid])/2;}if(!evidence.some(e=>e.sku===sale.sku&&e.fulfillment===sale.fulfillment&&e.category===category))evidence.push({sku:sale.sku,fulfillment:sale.fulfillment,category,rate:profile[key],source:override?'SKU setting':learned?'matched settlement median':profiles.some(p=>p.sku==='*')?'saved default setting':'fallback setting',samples:values.length});}return profile;};
  const lines=sales.map(s=>({sale:s,expected:expectedFees(s,calibrated(s)),covered:Object.fromEntries(feeComponents.map(c=>[c,0])) as Record<FeeComponent,number>}));
  const byOrder=new Map<string,typeof lines>();for(const line of lines){const group=byOrder.get(line.sale.order_id)||[];group.push(line);byOrder.set(line.sale.order_id,group);}
  const pools:{category:FeeComponent;sku:string|null;order:string|null;amount:number}[]=[];
@@ -57,3 +57,7 @@ export function feeReserves(sales:ReserveSale[],actual:WalmartFee[],profiles:Fee
  const cushion=fees.reduce((n,f)=>n+Math.ceil(f.amount*100*assumptionsFor(f.sku||'',profiles).buffer_pct/100),0)/100;
  return {fees,cushion,evidence,total:fees.reduce((n,f)=>n+Math.round(f.amount*100),0)/100,estimatedOrders:new Set(fees.map(f=>f.order_id)).size,components:feeComponents.map(category=>({category,amount:entries.filter(e=>e.category===category).reduce((n,e)=>n+e.cents,0)/100}))};
 }
+
+export function feeReserves(sales:ReserveSale[],actual:WalmartFee[],profiles:FeeProfile[]=[],historySales:ReserveSale[]=sales,historyFees:WalmartFee[]=actual){return calculateReserves(sales,actual,profiles,historySales,historyFees,false);}
+// Read-only counterfactual for reconciliation. Never used as the dashboard's fee estimate.
+export function previousReferralRuleComparison(sales:ReserveSale[],actual:WalmartFee[],profiles:FeeProfile[]=[],historySales:ReserveSale[]=sales,historyFees:WalmartFee[]=actual){return calculateReserves(sales,actual,profiles,historySales,historyFees,true);}
