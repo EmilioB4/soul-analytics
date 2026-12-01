@@ -1,6 +1,6 @@
 import type {WalmartFee} from './walmart-finance';
 export type PerformanceSale={order_id:string;line_id:string;order_date:string;sku:string;product_name:string;fulfillment:string;quantity:number;revenue:number};
-export type PerformanceLine=PerformanceSale&{unitPrice:number;cogs:number|null;fees:number;estimatedFees:number;adjustments:number;recovery:number;profit:number|null;allocated:boolean};
+export type PerformanceLine=PerformanceSale&{unitPrice:number;cogs:number|null;fees:number;estimatedFees:number;actualBreakdown:{type:string;amount:number}[];estimatedBreakdown:{type:string;amount:number}[];adjustments:number;recovery:number;profit:number|null;allocated:boolean};
 export type PerformanceProduct={key:string;sku:string;name:string;fulfillment:string;units:number;revenue:number;average:number;highest:number;lowest:number;profit:number|null;margin:number|null;roi:number|null;priced:number;profitable:number;losing:number;breakEven:number;netCogs:number;netRevenue:number;unitCost:number|null;lines:PerformanceLine[]};
 const cents=(n:number)=>Math.round(n*100);
 const key=(s:PerformanceSale)=>JSON.stringify([s.order_id,s.line_id]);
@@ -8,7 +8,7 @@ const key=(s:PerformanceSale)=>JSON.stringify([s.order_id,s.line_id]);
 function split(amount:number,weights:number[]){const total=weights.reduce((n,w)=>n+w,0),sign=amount<0?-1:1,budget=Math.abs(cents(amount));if(!total)return weights.map(()=>0);const exact=weights.map(w=>budget*w/total),parts=exact.map(Math.floor);let left=budget-parts.reduce((n,p)=>n+p,0);for(const i of exact.map((n,i)=>({i,remainder:n-parts[i]})).sort((a,b)=>b.remainder-a.remainder||a.i-b.i)){if(left--<=0)break;parts[i.i]++;}return parts.map(n=>sign*n/100);}
 export function walmartProductPerformance(input:{sales:PerformanceSale[];allSales:PerformanceSale[];costs:{sku:string;unit_cogs:number}[];actual:WalmartFee[];expected:WalmartFee[];adjustments:WalmartFee[];recovered:WalmartFee[];ready:boolean}){
  const cost=new Map(input.costs.filter(c=>c.unit_cogs!=null&&String(c.unit_cogs).trim()!==''&&Number.isFinite(Number(c.unit_cogs))&&Number(c.unit_cogs)>=0).map(c=>[c.sku,Number(c.unit_cogs)]));
- const lines:PerformanceLine[]=input.sales.filter(s=>Number.isSafeInteger(Number(s.quantity))&&Number(s.quantity)>0&&Number.isFinite(Number(s.revenue))).map(s=>({...s,quantity:Number(s.quantity),revenue:Number(s.revenue),unitPrice:Number(s.revenue)/Number(s.quantity),cogs:cost.has(s.sku)?cents(cost.get(s.sku)!*Number(s.quantity))/100:null,fees:0,estimatedFees:0,adjustments:0,recovery:0,profit:null,allocated:false}));
+ const lines:PerformanceLine[]=input.sales.filter(s=>Number.isSafeInteger(Number(s.quantity))&&Number(s.quantity)>0&&Number.isFinite(Number(s.revenue))).map(s=>({...s,quantity:Number(s.quantity),revenue:Number(s.revenue),unitPrice:Number(s.revenue)/Number(s.quantity),cogs:cost.has(s.sku)?cents(cost.get(s.sku)!*Number(s.quantity))/100:null,fees:0,estimatedFees:0,actualBreakdown:[],estimatedBreakdown:[],adjustments:0,recovery:0,profit:null,allocated:false}));
  const selected=new Map(lines.map(l=>[key(l),l])),byOrder=new Map<string,PerformanceSale[]>();for(const sale of input.allSales){const group=byOrder.get(sale.order_id)||[];group.push(sale);byOrder.set(sale.order_id,group);}
  let excludedFees=0;
  function allocate(events:WalmartFee[],field:'fees'|'estimatedFees'|'adjustments'|'recovery'){
@@ -18,7 +18,7 @@ export function walmartProductPerformance(input:{sales:PerformanceSale[];allSale
    if(!targets.length||groups.size!==1){if(field==='fees'||field==='estimatedFees')excludedFees+=Number(event.amount);continue;}
    const proportionalRevenue=/referral|commission|refund|shipping price/i.test(event.fee_type);
    let weights=targets.map(s=>proportionalRevenue?Math.max(0,s.revenue):s.quantity);if(!weights.some(Boolean))weights=targets.map(s=>s.quantity);
-   const amounts=split(Number(event.amount),weights);targets.forEach((line,i)=>{line[field]+=amounts[i];line.allocated||=targets.length>1;});
+   const amounts=split(Number(event.amount),weights);targets.forEach((line,i)=>{line[field]+=amounts[i];if(field==='fees'||field==='estimatedFees')line[field==='fees'?'actualBreakdown':'estimatedBreakdown'].push({type:event.fee_type,amount:amounts[i]});line.allocated||=targets.length>1;});
   }
  }
  allocate(input.actual,'fees');allocate(input.expected,'estimatedFees');allocate(input.adjustments,'adjustments');allocate(input.recovered,'recovery');
