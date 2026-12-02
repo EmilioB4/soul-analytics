@@ -1,5 +1,6 @@
 'use client';
 import WhatnotConnection from './WhatnotConnection';
+import useChartWidth from './useChartWidth';
 import {useCallback,useEffect,useMemo,useState} from 'react';
 import {supabase} from './supabase';
 
@@ -24,6 +25,7 @@ const number=(x:number)=>x.toLocaleString('en-US');
 const label=(str:string)=>str.replace(/_/g,' ').replace(/\b\w/g,ch=>ch.toUpperCase());
 
 export default function WhatnotDashboard(){
+ const {ref:chartRef,width:chartWidth}=useChartWidth();
  const [period,setPeriod]=useState<WhatnotPeriod>('week');
  const [customStart,setCustomStart]=useState(''),[customEnd,setCustomEnd]=useState('');
  const [appliedRange,setAppliedRange]=useState<{start:string;end:string}|null>(null);
@@ -93,14 +95,14 @@ export default function WhatnotDashboard(){
      else {const cursor=new Date(`${bounds.start}T12:00:00Z`);const endDate=new Date(`${bounds.end}T12:00:00Z`);while(cursor<=endDate&&keys.length<370){keys.push(cursor.toISOString().slice(0,10));cursor.setUTCDate(cursor.getUTCDate()+1);}}
     }
     if(!keys.length)return <div className="empty">Select a reporting period to see sales.</div>;
-    const w=900,h=280,left=65,top=16,bottom=43,right=16,plotW=w-left-right,plotH=h-top-bottom;
+    const w=chartWidth,h=w<500?220:280,left=w<500?55:65,top=16,bottom=43,right=16,plotW=w-left-right,plotH=h-top-bottom;
     const max=Math.max(1,...keys.map(k=>days.get(k)||0))*1.16;
     const coords=keys.map((k,i)=>({x:left+(keys.length===1?plotW/2:i*plotW/(keys.length-1)),y:top+plotH-((days.get(k)||0)/max)*plotH}));
     const line=coords.map((p,i)=>`${i===0?'M':'L'}${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(' ');
     const area=line+` L${coords[coords.length-1].x},${top+plotH} L${coords[0].x},${top+plotH} Z`;
-    const every=Math.max(1,Math.ceil(keys.length/9));
+    const every=Math.max(1,Math.ceil(keys.length/(w<500?4:9)));
     const display=(k:string)=>period==='ytd'?new Date(`${k}-01T12:00:00Z`).toLocaleDateString('en-US',{month:'short',timeZone:'UTC'}):new Date(`${k}T12:00:00Z`).toLocaleDateString('en-US',{month:'short',day:'numeric',timeZone:'UTC'});
-    return <div className="chartArea"><div className="chartHint">Merchandise sales subtotal · USD <span>Hover over points for details</span></div><svg className="salesChart" viewBox={`0 0 ${w} ${h}`} role="img" aria-label="Whatnot merchandise sales over time">
+    return <div className="chartArea" ref={chartRef}><div className="chartHint">Merchandise sales subtotal · USD <span>Hover over points for details</span></div><svg className="salesChart" viewBox={`0 0 ${w} ${h}`} role="img" aria-label="Whatnot merchandise sales over time">
      <defs><linearGradient id="whatnotSalesArea" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#7BE9EF" stopOpacity=".28"/><stop offset="1" stopColor="#7BE9EF" stopOpacity="0"/></linearGradient></defs>
      {[0,.25,.5,.75,1].map(v=><g key={v}><line x1={left} x2={w-right} y1={top+plotH*(1-v)} y2={top+plotH*(1-v)} stroke="#283340" strokeDasharray="4 7"/><text x={left-12} y={top+plotH*(1-v)+4} textAnchor="end" fill="#8294a1" fontSize="12">${Math.round(max*v).toLocaleString()}</text></g>)}
      <path d={area} fill="url(#whatnotSalesArea)"/><path d={line} fill="none" stroke="#7BE9EF" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"/>

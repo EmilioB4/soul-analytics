@@ -1,0 +1,28 @@
+/* Phone and tablet layout; financial calculations are unchanged. */
+html{-webkit-text-size-adjust:100%;scroll-padding-top:16px}
+.tableScroll{min-width:0;max-width:100%;overflow-x:auto;overscroll-behavior-x:contain;-webkit-overflow-scrolling:touch}
+.tableScroll:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+@media(max-width:1024px){
+ .sidebar,.breadcrumb{display:none}.mobileNav{display:flex}
+ .appShell,.mainColumn,.content{width:100%;min-width:0;max-width:100%}
+ .appShell{min-height:100dvh}.content{padding:22px max(14px,env(safe-area-inset-right)) max(28px,env(safe-area-inset-bottom)) max(14px,env(safe-area-inset-left))}
+ .masthead{padding-top:max(10px,env(safe-area-inset-top));height:auto;min-height:60px;padding:10px max(14px,env(safe-area-inset-right)) 10px max(14px,env(safe-area-inset-left));gap:12px;padding-top:max(10px,env(safe-area-inset-top))}.mobileBrand{display:flex;align-items:center;gap:8px;min-width:0}.mobileBrand img{width:30px;height:30px;border-radius:50%;object-fit:cover}.mobileBrand span{font-size:9px;margin:0;letter-spacing:1px}.mastActions{gap:10px;flex-shrink:0}.masthead .liveMark{font-size:8px;letter-spacing:.5px}.masthead .avatar{display:none}
+ .mobileNav{overflow:visible;align-items:center;gap:10px;padding:10px 14px}.mobileNav>select{flex:1;min-width:0;width:0;min-height:44px}
+ .pageHeading{gap:14px;width:100%}.pageHeading>div,.surfaceHeader>div{min-width:0;max-width:100%}.headingRight{display:flex;flex-wrap:wrap;gap:8px;max-width:100%;width:100%}.headingRight button{min-height:44px}
+ h1{font-size:clamp(25px,6.5vw,34px);overflow-wrap:anywhere}h2,h3,.muted,.alertBox,.accountIdentity{overflow-wrap:anywhere}
+ .surface,.metricCard,.metricGrid,.dashboardGrid,.settingsPanel,.compareChartCard,.wnIntelligence{min-width:0;max-width:100%}.surfaceHeader{flex-wrap:wrap;gap:14px}
+ .metricGrid{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.metricCard{min-height:120px;padding:16px}.metricValue{font-size:clamp(19px,5vw,27px);overflow-wrap:anywhere}.metricLabel,.metricNote{line-height:1.5}
+ .filters{padding:14px;gap:10px;min-width:0}.filters .segment,.walmartReporting .segment{max-width:100%;flex-wrap:wrap;gap:4px}.segment button{min-height:40px;flex:1 0 auto;padding:10px 12px}.dateRange{width:100%;font-size:11px;overflow-wrap:anywhere}.customRangePanel{width:100%}.customRangePanel>label{flex:1;min-width:120px}.customRangePanel input{width:100%;min-width:0}
+ input:not([type=checkbox]):not([type=radio]):not([type=range]),select,textarea{font-size:16px!important;max-width:100%;min-height:44px}input[type=checkbox],input[type=radio]{width:20px;height:20px;flex-shrink:0}input[type=range]{min-height:36px;touch-action:pan-y}
+ button,.outlineBtn,.primaryBtn,.sharePnlBtn{min-height:44px}.textBtn{padding:10px}.settingsActions,.inventoryActions,.wnIntActions{flex-wrap:wrap;gap:8px}.settingsActions>*{max-width:100%}
+ .settingsPanel form,.settingsPanel fieldset,.settingsPanel label{min-width:0;max-width:100%}.settingsPanel input,.settingsPanel textarea{width:100%}.ebayToolbar label,.ebaySync{width:100%}.ebayToolbar select{width:100%}.ebayTabs{max-width:100%;flex-wrap:wrap}.ebayTables .ebayCostStack{min-width:150px}
+ .tableScroll{width:100%;contain:inline-size}.tableScroll table{max-width:none}.modernTable th,.modernTable td{font-size:12px;padding:12px 10px}.tableScroll input{min-width:80px}.productControls,.walmartFilters{max-width:100%;flex-wrap:wrap}.productControls input{min-width:0;width:100%}
+ .seller{min-width:0;gap:10px}.sellerInfo{min-width:0}.sellerInfo b{white-space:normal;overflow-wrap:anywhere}.seller>strong{font-size:12px;flex-shrink:0}.rank{flex-shrink:0}
+ .chartArea,.compareChartVisual{max-width:100%;min-width:0}.salesChart,.compareChartSvg{max-width:100%}.chartHint{font-size:10px;flex-wrap:wrap}.compareChartHeader{flex-wrap:wrap;gap:12px}
+ .walmartControlFilters{flex-wrap:wrap}.walmartControlFilters>.walmartControlField{min-width:0;flex:1 1 130px}.walmartDayActions{gap:8px}.walmartDayActions input{min-width:0}
+ .loginScreen,.authScreen{min-height:100dvh;padding-bottom:max(32px,env(safe-area-inset-bottom))}.authPanel{min-width:0;max-width:100%}
+}
+@media(max-width:380px){.mobileBrand span{font-size:8px}.masthead .liveMark{font-size:7px}.metricCard{padding:13px}.metricValue{font-size:19px}.ebayTabs button{flex-basis:100%}.segment button{font-size:11px}.headingRight>*{flex:1}}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+
+@media(max-width:1024px){.notificationStack{position:static!important;right:auto!important;bottom:auto!important;width:100%!important;max-height:none!important;overflow:visible!important;z-index:auto!important;margin:16px 0}.walmartDailyOrders table{min-width:0}.walmartDailyOrders td{white-space:normal;overflow-wrap:anywhere}.walmartDailyOrders .tableScroll{contain:none}.chartTotal small{display:block;line-height:1.6;margin-top:5px}.authScreen{padding-top:max(24px,env(safe-area-inset-top))}}
