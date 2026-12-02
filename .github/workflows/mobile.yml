@@ -1,0 +1,25 @@
+name: Mobile layout and app shell
+on:
+  pull_request:
+    paths:
+      - 'app/mobile.css'
+      - 'app/MobileAccountMenu*'
+      - 'app/useChartWidth.ts'
+      - 'app/manifest.ts'
+      - 'app/layout.tsx'
+      - 'app/DismissibleNotifications.tsx'
+      - 'public/service-worker.js'
+      - '.github/workflows/mobile.yml'
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm install --no-package-lock
+      - run: node --check public/service-worker.js
+      - run: npm run build
