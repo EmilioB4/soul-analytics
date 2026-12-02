@@ -27,3 +27,5 @@ html[data-soul-theme="light"] .soulRefresh nav[aria-label="Platforms"] button{ba
 html[data-soul-theme="light"] .soulRefresh nav[aria-label="Platforms"] button[aria-current]{background:linear-gradient(120deg,#e2d5ff,#d2f1f4);color:#342a62}
 html[data-soul-theme="light"] .soulRefresh .filters,html[data-soul-theme="light"] .soulRefresh .segment{background:transparent;box-shadow:none;border:0}
 html[data-soul-theme="light"] .soulRefresh [class*="positive"]{color:#087b61!important}
+
+.soulRefresh .walmartDatePills{grid-column:1/-1;display:flex;flex-wrap:wrap;width:100%;gap:7px}.soulRefresh .walmartDatePills button{font-weight:650}.soulRefresh .walmartControlBar .walmartControlMeta{border:0;padding-top:0}@media(max-width:1024px){.soulRefresh .walmartDatePills{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}.soulRefresh .walmartDatePills button{flex:0 0 auto}}
