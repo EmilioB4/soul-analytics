@@ -1,0 +1,22 @@
+name: TikTok profit calculator
+on:
+  pull_request:
+    paths:
+      - 'app/TikTokProfitCalculator*'
+      - 'lib/tiktok-fee-calculator.ts'
+      - 'tests/tiktok-fee-calculator.test.mjs'
+      - 'app/page.tsx'
+      - '.github/workflows/tiktok-calculator.yml'
+permissions:
+  contents: read
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm install --no-package-lock
+      - run: node --experimental-strip-types --test tests/tiktok-fee-calculator.test.mjs
+      - run: npm run build
