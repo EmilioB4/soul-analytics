@@ -48,3 +48,13 @@ test('daily and seven-day presets use New York calendar dates across DST',()=>{
  assert.deepEqual(walmartDateRange('7','','',new Date('2026-11-09T17:00:00Z')),{start:'2026-11-02',end:'2026-11-08',label:'2026-11-02 – 2026-11-08'});
  assert.equal(walmartDateRange('7','','',new Date('2026-01-03T17:00:00Z')).start,'2025-12-27');
 });
+
+test('calendar week and month include today and match TikTok calendar boundaries',()=>{
+ const now=new Date('2026-12-02T17:00:00Z');
+ assert.deepEqual(walmartDateRange('week','','',now),{start:'2026-11-30',end:'2026-12-02',label:'2026-11-30 – 2026-12-02'});
+ assert.equal(walmartDateRange('month','','',now).start,'2026-12-01');
+ assert.equal(walmartDateRange('month','','',now).end,'2026-12-02');
+ assert.equal(walmartDateRange('week','','',new Date('2026-01-01T02:00:00Z')).start,'2025-12-29');
+ assert.equal(walmartDateRange('month','','',new Date('2026-01-01T02:00:00Z')).start,'2025-12-01');
+ assert.equal(walmartDateRange('week','','',new Date('2026-03-08T16:00:00Z')).start,'2026-03-02');
+});
