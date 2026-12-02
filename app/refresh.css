@@ -29,3 +29,8 @@ html[data-soul-theme="light"] .soulRefresh .filters,html[data-soul-theme="light"
 html[data-soul-theme="light"] .soulRefresh [class*="positive"]{color:#087b61!important}
 
 .soulRefresh .walmartDatePills{grid-column:1/-1;display:flex;flex-wrap:wrap;width:100%;gap:7px}.soulRefresh .walmartDatePills button{font-weight:650}.soulRefresh .walmartControlBar .walmartControlMeta{border:0;padding-top:0}@media(max-width:1024px){.soulRefresh .walmartDatePills{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}.soulRefresh .walmartDatePills button{flex:0 0 auto}}
+
+/* Keep actual headings and figures; remove repeated decorative micro-headings. */
+.soulRefresh :is(.surfaceHeader,.compareChartHeader,.wnIntPanelHead,.ebayDailyHeader,.wnIntHead,.ttIntDetailTop,.ttIntEfficiency) .eyebrow{display:none}
+
+.soulRefresh .masthead :is(.breadcrumb,.liveMark){display:none}.soulRefresh .mastActions{margin-left:auto}.soulRefresh .workspaceFooter{justify-content:flex-end}
