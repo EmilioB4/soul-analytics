@@ -6,3 +6,5 @@
 .grid{grid-template-columns:1fr;gap:0;background:var(--panel);border:1px solid var(--border);border-radius:22px;padding:4px 24px}.grid .card{padding:20px 0;border:0;border-radius:0!important;background:transparent!important}.grid .card+.card{border-top:1px solid var(--border)}.header{margin-bottom:15px}.channelLink{display:flex;align-items:center;gap:9px;border:0;background:transparent;color:var(--text);padding:0;font-size:13px;font-weight:700;margin:0!important}.channelLink>span{color:var(--muted);font-size:16px}.stats{grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}.stats>div{display:flex;flex-direction:column;gap:7px;border:0;padding:0;font-size:11px}.stats strong{font-size:20px}.card .note{margin:12px 0 0}.chart{margin-top:24px}@media(max-width:750px){.grid{padding:0 18px}.grid .card{padding:19px 0}.stats{gap:8px}.stats strong{font-size:18px}.stats>div{font-size:10px}.status{font-size:9px}}
 
 .grid .card{margin:0}.channelLink svg{color:var(--muted)}
+
+.profitIssue{padding:12px 0;border-top:1px solid var(--border);font-size:12px}.profitIssue p{margin:6px 0;line-height:1.6}.profitIssue button{font-size:12px}
