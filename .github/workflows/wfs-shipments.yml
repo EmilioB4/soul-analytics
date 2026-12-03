@@ -1,0 +1,26 @@
+name: WFS shipment tracking
+on:
+  pull_request:
+    paths:
+      - 'app/WfsShipments*'
+      - 'app/api/walmart/shipments/**'
+      - 'app/page.tsx'
+      - 'lib/wfs-shipment*'
+      - 'lib/walmart-api.ts'
+      - 'supabase/wfs_shipments.sql'
+      - 'tests/wfs-shipment*'
+      - '.github/workflows/wfs-shipments.yml'
+permissions:
+  contents: read
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm install --no-package-lock
+      - run: npm install --no-save --no-package-lock @electric-sql/pglite
+      - run: node --experimental-strip-types --test --test-concurrency=1 tests/wfs-shipments.test.mjs tests/wfs-shipments-sql.test.mjs tests/wfs-shipment-sync.test.mjs tests/wfs-shipment-routes.test.mjs
+      - run: npm run build
