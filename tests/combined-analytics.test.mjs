@@ -9,3 +9,12 @@ test('TikTok retains its existing partial profit estimate and total sales and ro
 
 test('partial TikTok estimate restores combined profit and uses priced revenue for margin',()=>{const tiktok=tiktokChannel({start:'2026-01-01',end:'2026-11-30',total:9182.43,paidOrders:226,limited:false,bins:[],profitEstimate:{profit:1200,cogs:1500,fees:180,shipping:120,partial:true,pricedSales:3000,unpricedSkuCount:8,shippingMissingOrders:4}},true);const result=combinedTotals([tiktok,c('walmart',5000,1000,3000)]);assert.equal(tiktok.profit,1200);assert.equal(tiktok.sales,9182.43);assert.equal(result.sales,14182.43);assert.equal(result.profit,2200);assert.equal(result.profitSales,8000);assert.ok(Math.abs(result.margin-27.5)<1e-9);assert.equal(result.partial,true);assert.match(tiktok.notes.join(' '),/8 SKU lines/);assert.match(tiktok.notes.join(' '),/4 priced orders/);});
 test('genuinely missing profit stays unknown; zero profit and partial losses remain usable',()=>{const data={start:'2026-11-30',end:'2026-11-30',total:100,paidOrders:1,limited:false,bins:[],profitEstimate:{profit:null,cogs:0,fees:0,shipping:0,partial:true,pricedSales:0}};assert.equal(tiktokChannel(data,true).profit,null);assert.equal(combinedTotals([tiktokChannel(data,true)]).profit,null);assert.equal(combinedTotals([c('walmart',100,0)]).profit,0);assert.equal(combinedTotals([c('ebay',100,-20),tiktokChannel(data,true)]).profit,-20);});
+
+test('Whatnot partial profit matches overview costed streams, with covered-sales margin and ROI',()=>{
+ const stream={id:'priced',firstSaleAt:'2026-11-29T12:00:00Z',gross:100,earnings:85,cogs:20,profit:65,orders:1};
+ const channel=whatnotChannel({ledgerEntries:4,streams:[stream,{...stream,id:'loss',gross:50,earnings:40,cogs:60,profit:-20},{...stream,id:'zero',gross:20,earnings:10,cogs:10,profit:0},{...stream,id:'missing',gross:200,cogs:null,profit:null}]},'2026-01-01','2026-12-01');
+ assert.equal(channel.sales,370);assert.equal(channel.profit,45);assert.equal(channel.cogs,null);assert.equal(channel.profitSales,170);assert.equal(channel.profitCogs,90);assert.equal(channel.partial,true);
+ const totals=combinedTotals([channel]);assert.equal(totals.profit,45);assert.equal(totals.margin,45/170*100);assert.equal(totals.roi,50);
+ assert.match(channel.notes.join(' '),/1 streams need COGS/);
+ const unknown=whatnotChannel({ledgerEntries:1,streams:[{...stream,cogs:null,profit:null}]},'2026-01-01','2026-12-01');assert.equal(unknown.profit,null);assert.equal(unknown.profitSales,null);
+});
