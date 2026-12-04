@@ -8,3 +8,13 @@
 @media(max-width:360px){.hero{padding:20px}.paired{grid-template-columns:1fr}.primary>span{min-height:0}.primary strong{font-size:34px}.profit{border-left:0;border-top:1px solid #ffffff20;padding:17px 0 0}.metrics{gap:24px}.metrics dd{font-size:19px}}
 
 @media(max-width:600px){.paired.longAmounts{grid-template-columns:1fr}.longAmounts .primary>span{min-height:0}.longAmounts .profit{border-left:0;border-top:1px solid #ffffff20;padding:17px 0 0}}
+
+/* Rich color with the same visual weight for sales and profit. */
+.hero{--glow-a:#9870ff;--glow-b:#1cd9d0;--glow-c:#c479f2;padding:32px 34px;border-radius:30px;background:radial-gradient(ellipse at 0% 0%,color-mix(in srgb,var(--glow-a) 92%,transparent),transparent 68%),radial-gradient(ellipse at 100% 100%,color-mix(in srgb,var(--glow-b) 80%,transparent),transparent 72%),linear-gradient(120deg,#6741b0,#225a79);box-shadow:inset 0 1px #ffffff36,0 18px 50px #5c45a414}
+.hero:after{width:360px;height:360px;top:-235px;right:-40px;background:#ffffff;filter:none;opacity:.08}
+.mint{--glow-a:#247fa9;--glow-b:#1dcfa2;--glow-c:#6de5d2}.violet{--glow-a:#a159e4;--glow-b:#5c8df0;--glow-c:#ef8dd8}.blue{--glow-a:#6379ee;--glow-b:#20bfcf;--glow-c:#ae8cf8}
+.brand{font-family:var(--font-support);font-size:14px;font-weight:600}.brand img{width:30px;height:30px}
+.highlights{margin:30px 0 22px;gap:32px}.primary>span,.profit>span{font-family:var(--font-support);font-size:14px;font-weight:500;color:#f0f4ff}.primary strong,.profit strong{font-family:'Sora',ui-sans-serif,system-ui,sans-serif;font-size:clamp(32px,3.5vw,48px);font-weight:650;letter-spacing:-1.8px;color:#fff;line-height:1.2;text-shadow:none}.profit{padding-left:32px}.primary small{font-family:var(--font-support);font-size:12px;color:#f0f4ff}.metrics dt{font-size:12px;color:#edf0ff}.metrics dd{font-family:'Sora',ui-sans-serif,system-ui,sans-serif;font-size:23px}.metrics small{font-size:12px}
+@media(max-width:600px){.hero{padding:25px 22px;border-radius:27px}.highlights{gap:17px;margin:28px 0 20px}.primary>span,.profit>span{font-size:12px}.primary strong,.profit strong{font-size:clamp(25px,6.8vw,37px);letter-spacing:-1px}.profit{padding-left:17px}.primary small{font-size:11px}.metrics{gap:28px}.metrics dt{font-size:12px}.metrics dd{font-size:21px}}
+@media(max-width:360px){.profit{padding:18px 0 0}.primary strong,.profit strong{font-size:34px}}
+@media(max-width:600px){.longAmounts .profit{padding:18px 0 0}}
