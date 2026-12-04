@@ -38,3 +38,9 @@ test('missing image identifiers and API failures are reported without blocking t
 });
 
 test('verified product-page primary wins over promotional API/order images and generic galleries are ignored',async()=>{const promo='https://i5.walmartimages.com/asr/promotion.jpg',primary='https://i5.walmartimages.com/seo/full-product.jpg';const s=setup({hero:primary,listing:{ItemResponse:[{sku:sale.sku,itemId:'123',primaryImageUrl:promo,images:[{url:promo}]}]}});const result=await s.saleImageResolver('alice',Date.now()+10000)({...sale,image:promo});assert.equal(result.image,primary);assert.deepEqual(s.pages,['123']);assert.equal(s.listingSaleImage({ItemResponse:[{sku:sale.sku,imageUrl:promo,images:[{url:promo}]}]},sale.sku),null);const failed=setup({fail:true});assert.equal((await failed.saleImageResolver('alice',Date.now()+10000)({...sale,image:promo})).image,null);});
+
+test('inventory image lookups reject a different set number even when the seller SKU matches',async()=>{
+ const s=setup({listing:{ItemResponse:[{sku:sale.sku,productName:'LEGO 75394',primaryImageUrl:image}]}}),resolve=s.saleImageResolver('owner',Date.now()+10000);
+ assert.equal((await resolve(sale,'71813')).image,null);assert.equal((await resolve(sale,'75394')).image,image);
+ const wrong=setup({listing:{ItemResponse:[{sku:sale.sku,productName:'LEGO 1753940',primaryImageUrl:image}]}});assert.equal((await wrong.saleImageResolver('owner',Date.now()+10000)(sale,'75394')).image,null);
+});
