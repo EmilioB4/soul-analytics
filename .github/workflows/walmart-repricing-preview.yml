@@ -21,10 +21,11 @@ jobs:
       NEXT_PUBLIC_SUPABASE_ANON_KEY: preview-only
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-          cache: npm
-      - run: npm ci
+      - run: npm install --no-package-lock
       - run: node --experimental-strip-types --test --test-concurrency=1 tests/walmart-repricing.test.mjs tests/walmart-repricing-sql.test.mjs
       - run: npm run build
