@@ -23,3 +23,19 @@ test('YTD keeps imported profit separate from an unverified full-period profit a
  assert.equal(summarizeFinances([tx[0]],[order],cost,'2026-01-01','2026-12-03',false).importedProfit,null);
  assert.equal(summarizeFinances([],[],[],'2026-01-01','2026-12-03',false).importedProfit,null);
 });
+
+test('profit from costed orders survives incomplete orders without inventing their costs',()=>{
+ const sale=parseEbayTransaction(raw()),label=parseEbayTransaction(raw('SHIPPING_LABEL','label','5','DEBIT'));
+ const incomplete={...order,order_id:'missing',data:{...order.data,id:'missing',lines:[{sku:'missing-cost',quantity:1,title:'Uncosted item'}]},shipping_mode:null,shipping_cost:null};
+ const other={...sale,id:'other',orderId:'missing'};
+ const charge=parseEbayTransaction(raw('NON_SALE_CHARGE','account','3','DEBIT',{orderId:null}));
+ const result=summary([sale,label,other,charge],[order,incomplete],cost,false);
+ assert.equal(result.profit,null);assert.equal(result.importedProfit,null);assert.equal(result.costedProfit,56);assert.equal(result.costedSales,100);assert.equal(result.costedOrders,1);assert.equal(result.excludedOrders,1);assert.equal(result.sales,200);
+ assert.equal(summary([other],[incomplete],cost,false).costedProfit,null);
+ const unknown=parseEbayTransaction(raw('ADJUSTMENT','unknown','4','CREDIT',{orderId:null}));
+ assert.equal(summary([sale,label,other,unknown],[order,incomplete],cost,false).costedProfit,null);
+ const refund=parseEbayTransaction(raw('REFUND','refund','20','DEBIT',{orderId:'missing'}));
+ assert.equal(summary([sale,label,other,refund],[order,incomplete],cost,false).costedProfit,59);
+ assert.equal(summary([sale,sale,label],[order],cost,false).costedProfit,null);
+ assert.equal(summary([sale,label],[{...order,shipping_mode:'manual',shipping_cost:5}],cost,false).costedProfit,null);
+});

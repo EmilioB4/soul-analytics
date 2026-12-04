@@ -49,3 +49,12 @@ html[data-soul-theme="light"] .soulRefresh [class*="positive"]{color:#087b61!imp
 html[data-soul-theme="light"] .soulRefresh:before{background:radial-gradient(ellipse at 88% 8%,#a886ff24,transparent 45%),radial-gradient(ellipse at 12% 35%,#35c9d918,transparent 44%),radial-gradient(ellipse at 75% 92%,#ed9dc51c,transparent 43%)}
 html[data-soul-theme="light"] .soulRefresh .surface{background:#ffffffed;box-shadow:0 8px 28px #34326905}
 @media(max-width:1024px){.soulRefresh .content{padding-top:20px}.soulRefresh .pageHeading{margin-bottom:22px}.soulRefresh .pageHeading h1{font-size:28px}.soulRefresh .sellerInfo b{font-size:13px}.soulRefresh .surfaceHeader p{font-size:12px}.soulRefresh .dateRange{font-size:11px}}
+
+/* Reporting controls sit on the canvas; no empty panel around the selector. */
+.soulRefresh .ebayToolbar{display:flex;align-items:flex-end;justify-content:space-between;gap:20px;margin:0 0 22px;padding:0;background:transparent;border:0;border-radius:0;box-shadow:none}
+.soulRefresh .ebayToolbar label{display:grid;gap:9px;width:auto;min-width:190px;font-size:12px;color:var(--muted);font-weight:500}
+.soulRefresh .ebayToolbar select{margin:0;min-height:44px;width:100%;border-radius:13px}
+.soulRefresh .ebaySync{display:flex;align-items:center;justify-content:flex-end;width:auto;gap:16px;flex-direction:row}
+.soulRefresh .ebaySync>span{font-size:12px;max-width:320px;line-height:1.5;text-align:right}.soulRefresh .ebaySync>button{min-height:44px;white-space:nowrap}
+.soulRefresh .ebayTabs{gap:8px;margin:0 0 20px;padding:0 0 18px;border-bottom:1px solid var(--border)}.soulRefresh .ebayTabs button{font-size:12px;min-height:42px;padding:10px 17px;flex:0 0 auto}
+@media(max-width:600px){.soulRefresh .ebayToolbar{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:end;gap:10px 14px;margin-bottom:18px}.soulRefresh .ebayToolbar label{min-width:0}.soulRefresh .ebaySync{display:contents}.soulRefresh .ebaySync>button{grid-column:2;grid-row:1}.soulRefresh .ebaySync>span{grid-column:1/-1;grid-row:2;text-align:left;max-width:none;font-size:11px}.soulRefresh .ebayTabs{margin:0 0 18px;flex-wrap:nowrap;overflow-x:auto}}

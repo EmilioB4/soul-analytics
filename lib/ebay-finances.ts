@@ -27,7 +27,11 @@ export async function fetchFinanceWindow(get:(path:string)=>Promise<any>,start:s
  if(rows.length!==total||new Set(rows.map(r=>r.type+':'+r.id)).size!==rows.length||rows.some(r=>r.date<start||r.date>end))throw Error('Duplicate, out-of-window or incomplete financial transactions.');
  return rows;
 }
+type FinanceSummary={sales:number;units:number;orders:number;netProceeds:number;sellingFees:number;accountCharges:number;ebayLabels:number;refundsAndDisputes:number;cogs:number;externalShipping:number;packaging:number;profit:number|null;importedProfit:number|null;costedProfit:number|null;costedSales:number;costedOrders:number;costedCogs:number;excludedOrders:number;coverageComplete:boolean;margin:number|null;issues:string[];warnings:string[];feeGroups:{type:string;amount:number}[];transactionCount:number};
 export function summarizeFinances(transactions:EbayTransaction[],orders:AccountingOrder[],costs:{sku:string;unit_cost:number}[],start:string,end:string,covered:boolean){
+ return summarizeFinancesCore(transactions,orders,costs,start,end,covered,true);
+}
+function summarizeFinancesCore(transactions:EbayTransaction[],orders:AccountingOrder[],costs:{sku:string;unit_cost:number}[],start:string,end:string,covered:boolean,withCoverage:boolean):FinanceSummary{
  const day=(date:string)=>new Intl.DateTimeFormat('en-CA',{timeZone:'America/New_York',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date(date));
  const selected=transactions.filter(t=>day(t.date)>=start&&day(t.date)<=end),issues:string[]=[],warnings:string[]=[],byOrder=new Map(orders.map(o=>[o.order_id,o])),saleIds=new Set<string>(),feeGroups=new Map<string,number>();
  const costMap=new Map(costs.map(c=>[c.sku,Math.round(Number(c.unit_cost)*100)]));
@@ -74,7 +78,26 @@ export function summarizeFinances(transactions:EbayTransaction[],orders:Accounti
  // Preserve a separately labelled estimate for reconciled imported activity, even
  // when older dates in the requested period have not been imported. Never relax cost checks.
  const importedProfit=selected.length>0&&unique.every(issue=>issue==='Sync finances for the full selected period.')?money(net-cogs-externalShipping-packaging):null;
- return {sales:money(sales),units,orders:saleIds.size,netProceeds:money(net),sellingFees:money(fees),accountCharges:money(nonSaleNet),ebayLabels:money(labelNet),refundsAndDisputes:money(refundNet),cogs:money(cogs),externalShipping:money(externalShipping),packaging:money(packaging),profit,importedProfit,coverageComplete:covered,margin:profit!==null&&sales>0?Math.round(profit/money(sales)*10000)/100:null,issues:unique,warnings,feeGroups:[...feeGroups].map(([type,value])=>({type,amount:money(value)})),transactionCount:selected.length};
+ // A separate, explicit subset: never treat an incomplete order's costs as zero.
+ let costedProfit:number|null=null,costedSales=0,costedOrders=0,costedCogs=0;
+ if(withCoverage&&profit===null&&importedProfit===null){
+  const valid=new Set<string>(),selectedSaleIds=new Set(selected.filter(t=>t.type==='SALE').map(t=>t.orderId));
+  for(const id of selectedSaleIds){
+   if(!id||!byOrder.has(id))continue;
+   const candidate=summarizeFinancesCore(transactions.filter(t=>t.orderId===id),[byOrder.get(id)!],costs,start,end,true,false);
+   if(candidate.profit!==null){valid.add(id);costedSales+=candidate.sales;costedCogs+=candidate.cogs;}
+  }
+  costedOrders=valid.size;
+  if(valid.size){
+   // Keep account-level charges and prior-order refunds in the estimate. Unknown
+   // or unmatched adjustments still block it rather than quietly disappearing.
+   const subset=transactions.filter(t=>t.orderId&&selectedSaleIds.has(t.orderId)?valid.has(t.orderId):true);
+   const linked=new Set(subset.map(t=>t.orderId));
+   const subsetOrders=orders.filter(o=>valid.has(o.order_id)||!selectedSaleIds.has(o.order_id)&&linked.has(o.order_id));
+   costedProfit=summarizeFinancesCore(subset,subsetOrders,costs,start,end,true,false).profit;
+  }
+ }
+ return {sales:money(sales),units,orders:saleIds.size,netProceeds:money(net),sellingFees:money(fees),accountCharges:money(nonSaleNet),ebayLabels:money(labelNet),refundsAndDisputes:money(refundNet),cogs:money(cogs),externalShipping:money(externalShipping),packaging:money(packaging),profit,importedProfit,costedProfit,costedSales,costedOrders,costedCogs,excludedOrders:saleIds.size-costedOrders,coverageComplete:covered,margin:profit!==null&&sales>0?Math.round(profit/money(sales)*10000)/100:null,issues:unique,warnings,feeGroups:[...feeGroups].map(([type,value])=>({type,amount:money(value)})),transactionCount:selected.length};
 }
 
 // A current-day report is a snapshot as of its latest completed sync. Age alone
