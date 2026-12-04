@@ -71,7 +71,10 @@ export function summarizeFinances(transactions:EbayTransaction[],orders:Accounti
  if(unknown)issues.push(`${unknown} financial transactions need classification.`);
  if(conflicts)issues.push(`${conflicts} orders have both manual postage and eBay labels; select eBay labels to avoid duplicates.`);
  const unique=[...new Set(issues)],profit=unique.length?null:money(net-cogs-externalShipping-packaging);
- return {sales:money(sales),units,orders:saleIds.size,netProceeds:money(net),sellingFees:money(fees),accountCharges:money(nonSaleNet),ebayLabels:money(labelNet),refundsAndDisputes:money(refundNet),cogs:money(cogs),externalShipping:money(externalShipping),packaging:money(packaging),profit,margin:profit!==null&&sales>0?Math.round(profit/money(sales)*10000)/100:null,issues:unique,warnings,feeGroups:[...feeGroups].map(([type,value])=>({type,amount:money(value)})),transactionCount:selected.length};
+ // Preserve a separately labelled estimate for reconciled imported activity, even
+ // when older dates in the requested period have not been imported. Never relax cost checks.
+ const importedProfit=selected.length>0&&unique.every(issue=>issue==='Sync finances for the full selected period.')?money(net-cogs-externalShipping-packaging):null;
+ return {sales:money(sales),units,orders:saleIds.size,netProceeds:money(net),sellingFees:money(fees),accountCharges:money(nonSaleNet),ebayLabels:money(labelNet),refundsAndDisputes:money(refundNet),cogs:money(cogs),externalShipping:money(externalShipping),packaging:money(packaging),profit,importedProfit,coverageComplete:covered,margin:profit!==null&&sales>0?Math.round(profit/money(sales)*10000)/100:null,issues:unique,warnings,feeGroups:[...feeGroups].map(([type,value])=>({type,amount:money(value)})),transactionCount:selected.length};
 }
 
 // A current-day report is a snapshot as of its latest completed sync. Age alone

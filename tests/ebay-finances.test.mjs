@@ -15,3 +15,11 @@ test('finance pages require stable totals, composite uniqueness, complete result
 
 test('saved product and manual shipping costs produce profit without a mandatory packaging entry',()=>{const r=summary([parseEbayTransaction(raw())],[{...order,shipping_mode:'manual',shipping_cost:6,packaging_cost:null}]);assert.equal(r.profit,59);assert.equal(r.issues.length,0);assert.equal(r.warnings.length,1);});
 test('current-day financial snapshots remain valid after minutes pass, while incomplete history stays blocked',()=>{const sync={start_at:'2026-10-29T04:00:00Z',end_at:'2026-11-28T03:49:10Z'};assert.equal(financePeriodCovered(sync,'2026-10-29T04:00:00Z','2026-11-28T05:00:00Z','2026-11-27T05:00:00Z'),true);assert.equal(financePeriodCovered({...sync,end_at:'2026-11-27T04:59:59Z'},'2026-10-29T04:00:00Z','2026-11-28T05:00:00Z','2026-11-27T05:00:00Z'),false);assert.equal(financePeriodCovered(sync,'2026-10-28T04:00:00Z','2026-11-28T05:00:00Z','2026-11-27T05:00:00Z'),false);assert.equal(financePeriodCovered({...sync,end_at:'2026-11-26T12:00:00Z'},'2026-11-25T05:00:00Z','2026-11-27T05:00:00Z','2026-11-27T05:00:00Z'),false);});
+
+test('YTD keeps imported profit separate from an unverified full-period profit and still requires all costs',()=>{
+ const tx=[parseEbayTransaction(raw()),parseEbayTransaction(raw('SHIPPING_LABEL','label','5','DEBIT'))];
+ const result=summarizeFinances(tx,[order],cost,'2026-01-01','2026-12-03',false);assert.equal(result.profit,null);assert.equal(result.importedProfit,59);assert.equal(result.coverageComplete,false);
+ assert.equal(summarizeFinances(tx,[order],[],'2026-01-01','2026-12-03',false).importedProfit,null);
+ assert.equal(summarizeFinances([tx[0]],[order],cost,'2026-01-01','2026-12-03',false).importedProfit,null);
+ assert.equal(summarizeFinances([],[],[],'2026-01-01','2026-12-03',false).importedProfit,null);
+});
