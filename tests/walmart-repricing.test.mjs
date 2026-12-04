@@ -1,7 +1,7 @@
 import test from 'node:test';import assert from 'node:assert/strict';import fs from 'node:fs';import vm from 'node:vm';import ts from 'typescript';
-import {validateRepricingRule,parsePricingInsight,repricingEconomics,recommendWalmartPrice} from '../lib/walmart-repricing.ts';
+import {validateRepricingRule,parsePricingInsight,pricingTrend,repricingEconomics,recommendWalmartPrice} from '../lib/walmart-repricing.ts';
 const now=Date.parse('2026-12-04T17:00:00Z'),at=new Date(now).toISOString();
-const rule=(extra={})=>validateRepricingRule({cogs:40,referralPct:15,referralMin:.3,fulfillment:5,storage:.2,inbound:.9,prep:.1,other:.2,bufferPct:10,minMargin:20,minProfit:5,minROI:20,premiumPct:2,minPrice:1,maxPrice:250,undercut:.01,maxChangePct:5,strategy:'compete',eventStart:'',eventEnd:'',eventLabel:'',...extra},at);
+const rule=(extra={})=>validateRepricingRule({cogs:40,referralPct:15,referralMin:.3,fulfillment:5,storage:.2,inbound:.9,prep:.1,other:.2,bufferPct:10,minMargin:20,minProfit:5,minROI:20,premiumPct:2,minPrice:1,maxPrice:250,undercut:0,maxChangePct:5,strategy:'compete',eventStart:'',eventEnd:'',eventLabel:'',...extra},at);
 const insight=(extra={})=>({sku:'sku',current:100,buyBoxBase:90,buyBoxTotal:90,external:85,suggested:89,available:8,fulfillment:'WALMART_FULFILLED',promotion:false,nativeRepricer:false,seenAt:at,...extra});
 const stock=(extra={})=>({available:8,stale:false,condition:'NEW',seenAt:at,daysSupply:20,agingUnits:0,...extra});
 test('a recommendation obeys cost, margin, ROI, bounds and change limits without following external or suggested prices',()=>{
@@ -43,7 +43,7 @@ test('many price/cost combinations never return a suggestion outside a stated gu
 });
 function route({authorized=true,lease=true,apiStatus=200,conflict=false}={}){
  const exports={},calls={rpc:[],fetch:[],owner:[],filters:[]},row={sku:'sku',data:{available:8,condition:'NEW'},last_seen_at:at,stale:false};
- const mocks={'next/server':{NextResponse:{json:(body,options={})=>({body,status:options.status||200})}},'../../../../lib/tiktok':{owner:async()=>authorized?{id:'owner'}:null,db:()=>({from:table=>{const chain={select:()=>chain,eq:(key,value)=>{calls.filters.push([table,key,value]);return chain;},maybeSingle:async()=>({data:table==='walmart_wfs_inventory'?row:{data:rule()}})};return chain;},rpc:async(name,args)=>{calls.rpc.push({name,args});return name==='claim_walmart_repricing_check'?{data:lease}:conflict?{error:{message:'Rule changed'}}:{data:true};}})},'../../../../lib/walmart-api':{walmartAccessToken:async owner=>{calls.owner.push(owner);return 'synthetic-token';}},'../../../../lib/walmart-repricing':{validateRepricingRule,parsePricingInsight,recommendWalmartPrice}};
+ const mocks={'next/server':{NextResponse:{json:(body,options={})=>({body,status:options.status||200})}},'../../../../lib/tiktok':{owner:async()=>authorized?{id:'owner'}:null,db:()=>({from:table=>{const chain={select:()=>chain,eq:(key,value)=>{calls.filters.push([table,key,value]);return chain;},maybeSingle:async()=>({data:table==='walmart_wfs_inventory'?row:{data:rule()}})};return chain;},rpc:async(name,args)=>{calls.rpc.push({name,args});return name==='claim_walmart_repricing_check'?{data:lease}:conflict?{error:{message:'Rule changed'}}:{data:true};}})},'../../../../lib/walmart-api':{walmartAccessToken:async owner=>{calls.owner.push(owner);return 'synthetic-token';}},'../../../../lib/walmart-repricing':{validateRepricingRule,parsePricingInsight,pricingTrend,recommendWalmartPrice}};
  const code=ts.transpileModule(fs.readFileSync(new URL('../app/api/walmart/repricing/route.ts',import.meta.url),'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText;
  vm.runInNewContext(code,{exports,require:id=>mocks[id],Date,Intl,JSON,Error,Promise,AbortSignal,crypto:{randomUUID:()=> 'synthetic-correlation-id'},fetch:async(url,options)=>{calls.fetch.push({url,options});return {ok:apiStatus===200,status:apiStatus,json:async()=>({data:{pricingInsightsResponseList:[{sku:'sku',currentPrice:100,buyBoxBasePrice:90,buyBoxTotalPrice:90,inventoryCount:8,fulfillment:'WALMART_FULFILLED',promoDetails:{}}]}})};}});
  return {calls,post:body=>exports.POST({headers:new Headers(),text:async()=>JSON.stringify(body)}),get:()=>exports.GET({headers:new Headers()})};
@@ -57,4 +57,11 @@ test('unsigned requests, a rate limit, unsupported actions and stale edits never
  const unsupported=route();assert.equal((await unsupported.post({action:'publish',sku:'sku'})).status,400);assert.equal(unsupported.calls.fetch.length,0);
  const stale=route({conflict:true});assert.equal((await stale.post({action:'save',sku:'sku',data:rule(),costsConfirmed:true,version:null})).status,409);assert.equal(stale.calls.fetch.length,0);
  const forbidden=route({apiStatus:403});assert.equal((await forbidden.post({action:'refresh',sku:'sku'})).status,502);assert.equal(forbidden.calls.rpc.filter(c=>c.name==='record_walmart_repricing_insight').length,0);
+});
+
+test('adaptive premiums require observed rising prices and limited own supply, not imagined competitor quantities',()=>{
+ const older=insight({buyBoxBase:98,buyBoxTotal:98,seenAt:new Date(now-1800000).toISOString()});const fresh=pricingTrend(insight({buyBoxBase:101,buyBoxTotal:101}),older);assert.equal(fresh.trend,'rising');
+ const r=rule({strategy:'adaptive'}),s=stock({daysSupply:10,units30Days:15});const premium=recommendWalmartPrice(r,fresh,s,now);assert.equal(premium.status,'raise');assert.match(premium.reason,/Adaptive/);
+ const noEvidence=recommendWalmartPrice(r,insight(),stock({daysSupply:10,units30Days:null}),now);assert.equal(noEvidence.status,'lower');
+ assert.equal(pricingTrend(insight(),null).trend,'unknown');
 });

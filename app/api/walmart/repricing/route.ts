@@ -1,7 +1,7 @@
 import {NextRequest,NextResponse} from 'next/server';
 import {owner,db} from '../../../../lib/tiktok';
 import {walmartAccessToken} from '../../../../lib/walmart-api';
-import {parsePricingInsight,recommendWalmartPrice,validateRepricingRule,type RepricingRule,type PricingInsight} from '../../../../lib/walmart-repricing';
+import {parsePricingInsight,pricingTrend,recommendWalmartPrice,validateRepricingRule,type RepricingRule,type PricingInsight} from '../../../../lib/walmart-repricing';
 export const runtime='nodejs';export const maxDuration=60;
 const setup='Run supabase/walmart_repricing.sql after the existing WFS inventory setup.';
 export async function GET(req:NextRequest){try{
@@ -49,7 +49,8 @@ export async function POST(req:NextRequest){try{
  const response=await fetch('https://marketplace.walmartapis.com/v3/price/getPricingInsights',{method:'POST',redirect:'error',cache:'no-store',headers:{'WM_SEC.ACCESS_TOKEN':token,'WM_SVC.NAME':'Walmart Marketplace','WM_QOS.CORRELATION_ID':crypto.randomUUID(),Accept:'application/json','Content-Type':'application/json'},body:JSON.stringify({pageNumber:0,searchCriteria:{searchField:'SKU',searchValue:[input.sku]}}),signal:AbortSignal.timeout(20000)});
  if(!response.ok)return NextResponse.json({error:response.status===429?'Walmart rate-limited Pricing Insights; try again later.':response.status===403?'Your Walmart key needs Pricing Insights access. Check its permissions.':'Walmart pricing insights are unavailable; the previous snapshot was kept.'},{status:response.status===429?429:502});
  const rawInsight=await response.json();if(rawInsight.errors?.length||rawInsight.warnings?.length)throw Error('Walmart returned incomplete pricing insights. Previous data was kept.');
- const data=parsePricingInsight(rawInsight,input.sku,new Date().toISOString());
+ const prior=await client.from('walmart_repricing_insights').select('data').eq('owner_id',user.id).eq('sku',input.sku).maybeSingle();
+ const data=pricingTrend(parsePricingInsight(rawInsight,input.sku,new Date().toISOString()),prior.error?null:prior.data?.data||null);
  const savedRule=await client.from('walmart_repricing_rules').select('data').eq('owner_id',user.id).eq('sku',input.sku).maybeSingle();
  if(savedRule.error)throw Error('Could not save recommendation history.');
  const decision=recommendWalmartPrice(savedRule.data?.data||null,data,{available:stock.data.data.available,stale:stock.data.stale,seenAt:stock.data.last_seen_at,condition:stock.data.data.condition||'',daysSupply:stock.data.data.days_supply??null,agingUnits:stock.data.data.aging_units??null});

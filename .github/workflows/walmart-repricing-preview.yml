@@ -1,14 +1,14 @@
-name: Walmart repricing preview checks
+name: Walmart repricing checks
 on:
   push:
     branches: [feat/walmart-repricing-preview]
   pull_request:
     paths:
-      - 'lib/walmart-repricing.ts'
+      - 'lib/walmart-*repricing.ts'
       - 'app/WalmartRepricing*'
       - 'app/api/walmart/repricing/**'
-      - 'supabase/walmart_repricing.sql'
-      - 'tests/walmart-repricing*'
+      - 'supabase/walmart_repricing*.sql'
+      - 'tests/walmart-*repricing*'
       - '.github/workflows/walmart-repricing-preview.yml'
 permissions:
   contents: read
@@ -27,5 +27,6 @@ jobs:
         with:
           node-version: '22'
       - run: npm install --no-package-lock
-      - run: node --experimental-strip-types --test --test-concurrency=1 tests/walmart-repricing.test.mjs tests/walmart-repricing-sql.test.mjs
+      - run: node --experimental-strip-types --test --test-concurrency=1 tests/*.test.mjs
+      - run: npm run test:isolation
       - run: npm run build

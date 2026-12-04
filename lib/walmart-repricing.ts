@@ -1,7 +1,7 @@
 // Recommendation mode only. No function in this module publishes prices.
 export const PRICING_INSIGHTS_SOURCE='https://developer.walmart.com/us-marketplace/docs/get-pricing-insights';
-export type RepricingRule={cogs:number;referralPct:number;referralMin:number;fulfillment:number;storage:number;inbound:number;prep:number;other:number;bufferPct:number;minMargin:number;minProfit:number;minPrice:number;maxPrice:number;undercut:number;maxChangePct:number;minROI:number;premiumPct:number;strategy:'compete'|'patient'|'event';eventStart:string;eventEnd:string;eventLabel:string;confirmedAt:string};
-export type PricingInsight={sku:string;current:number|null;buyBoxBase:number|null;buyBoxTotal:number|null;external:number|null;suggested:number|null;available:number|null;fulfillment:string;promotion:boolean;nativeRepricer:boolean;seenAt:string};
+export type RepricingRule={cogs:number;referralPct:number;referralMin:number;fulfillment:number;storage:number;inbound:number;prep:number;other:number;bufferPct:number;minMargin:number;minProfit:number;minPrice:number;maxPrice:number;undercut:number;maxChangePct:number;minROI:number;premiumPct:number;strategy:'adaptive'|'compete'|'patient'|'event';eventStart:string;eventEnd:string;eventLabel:string;confirmedAt:string};
+export type PricingInsight={sku:string;current:number|null;buyBoxBase:number|null;buyBoxTotal:number|null;external:number|null;suggested:number|null;available:number|null;fulfillment:string;promotion:boolean;nativeRepricer:boolean;seenAt:string;trend?:'rising'|'stable'|'falling'|'unknown';trendAt?:string;baselinePrice?:number|null;baselineAt?:string};
 export type RepricingStock={available:number;stale:boolean;seenAt:string;condition:string;daysSupply?:number|null;agingUnits?:number|null;units30Days?:number|null};
 export type RepricingDecision={status:'hold'|'raise'|'lower'|'keep';reason:string;floor:number|null;price:number|null;profit:number|null;margin:number|null;roi:number|null;fees:{referral:number;fulfillment:number;storage:number;inbound:number;prep:number;other:number;buffer:number}|null};
 const money=(n:number)=>Math.round(n*100)/100;
@@ -14,13 +14,13 @@ export function validateRepricingRule(value:unknown,confirmedAt:string):Repricin
  if(out.referralPct>100||out.bufferPct>100||out.minMargin>=100||out.maxChangePct<=0||out.maxChangePct>20||out.referralPct*(1+out.bufferPct/100)+out.minMargin>=100)throw Error('Check percentage limits; maximum suggested change is 20%.');
  if(out.minPrice<=0||out.maxPrice<out.minPrice||out.maxPrice>100000||out.undercut>10)throw Error('Check your price range and undercut amount.');
  if(!Number.isFinite(Date.parse(confirmedAt)))throw Error('Confirm the cost review date.');
- const strategy=raw.strategy??'compete';if(!['compete','patient','event'].includes(String(strategy)))throw Error('Choose a supported strategy.');
+ const strategy=raw.strategy??'adaptive';if(!['adaptive','compete','patient','event'].includes(String(strategy)))throw Error('Choose a supported strategy.');
  const eventStart=typeof raw.eventStart==='string'?raw.eventStart:'',eventEnd=typeof raw.eventEnd==='string'?raw.eventEnd:'',eventLabel=typeof raw.eventLabel==='string'?raw.eventLabel.trim().slice(0,140):'';
  const validDate=(d:string)=>/^\d{4}-\d{2}-\d{2}$/.test(d)&&Number.isFinite(Date.parse(d))&&new Date(d).toISOString().slice(0,10)===d;
  if(strategy==='event'&&(!validDate(eventStart)||!validDate(eventEnd)||eventStart>eventEnd||!eventLabel||(Date.parse(eventEnd)-Date.parse(eventStart))/86400000>365))throw Error('Enter an event name and valid start/end dates within one year.');
  return {...out,strategy:strategy as RepricingRule['strategy'],eventStart,eventEnd,eventLabel,confirmedAt};
 }
-function number(value:unknown):number|null{if(typeof value!=='number'&&typeof value!=='string'||value==='')return null;const n=Number(value);return Number.isFinite(n)&&n>=0&&n<=1e7?n:null;}
+function number(value:unknown):number|null{if(typeof value!=='number'&&typeof value!=='string'||value==='')return null;const n=Number(value);return Number.isFinite(n)&&n>=0&&n<=1e7&&Math.abs(n*100-Math.round(n*100))<.00001?n:null;}
 const inactive=new Set(['','INACTIVE','NOT_ENROLLED','UNENROLLED','ELIGIBLE','INELIGIBLE','NOT_ELIGIBLE']);
 export function parsePricingInsight(value:unknown,sku:string,seenAt:string):PricingInsight{
  const root=value as {data?:{pricingInsightsResponseList?:unknown[]}};
@@ -69,7 +69,8 @@ export function recommendWalmartPrice(rule:RepricingRule|null,insight:PricingIns
  else{
   if(insight.buyBoxBase===null||insight.buyBoxTotal===null||insight.buyBoxBase<=0||Math.abs(insight.buyBoxBase-insight.buyBoxTotal)>.005)return hold('A comparable Buy Box price with no additional buyer shipping is unavailable.',floor);
   const today=new Intl.DateTimeFormat('en-CA',{timeZone:'America/New_York',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date(now));
-  const patient=r.strategy==='patient'||r.strategy==='event'&&r.eventStart<=today&&today<=r.eventEnd;
+  const adaptivePremium=r.strategy==='adaptive'&&stock.daysSupply!=null&&stock.daysSupply>0&&stock.daysSupply<=14&&stock.agingUnits===0&&(stock.units30Days??0)>=10&&insight.trend==='rising'&&!!insight.trendAt&&age(insight.trendAt,3600000);
+  const patient=adaptivePremium||r.strategy==='patient'||r.strategy==='event'&&r.eventStart<=today&&today<=r.eventEnd;
   if(patient){
    if(stock.daysSupply==null||stock.agingUnits==null||!Number.isFinite(stock.daysSupply)||!Number.isFinite(stock.agingUnits))return hold('Stock age or days of supply is unavailable. Review before holding a premium.',floor);
    if((stock.daysSupply!=null&&stock.daysSupply>60)||(stock.agingUnits!=null&&stock.agingUnits>0))return hold('Slow-moving or aging stock needs review before holding a premium.',floor);
@@ -77,7 +78,7 @@ export function recommendWalmartPrice(rule:RepricingRule|null,insight:PricingIns
    if(cents(current)>premium||min>premium)return hold('Your current price or cost floor exceeds the selected premium. Review the event/ROI strategy instead of chasing a lower offer.',floor);
    // A user-selected scenario, not a claim about another seller selling out.
    target=Math.max(min,Math.min(max,premium));
-   reason=(r.strategy==='event'?'Event scenario: '+r.eventLabel+'. ':'Patient ROI strategy. ')+'Preserve a premium within your limits; competitor stock and future demand are not verified.';
+   reason=(adaptivePremium?'Adaptive: limited own supply, recorded sales and an observed Buy Box rise. ':r.strategy==='event'?'Event scenario: '+r.eventLabel+'. ':'Patient ROI strategy. ')+'Preserve a premium within your limits; competitor stock and future demand are not verified.';
   }
   else if(Math.abs(current-insight.buyBoxBase)<.011){target=cents(current);reason='Your price matches the reported Buy Box. Hold instead of undercutting yourself.';}
   else{
@@ -89,4 +90,14 @@ export function recommendWalmartPrice(rule:RepricingRule|null,insight:PricingIns
  if(target<lo||target>cents(r.maxPrice)||target<stepLo||target>stepHi||!satisfies(target))return hold('The suggested price does not meet all profit and movement limits.',floor);
  const price=target/100,e=repricingEconomics(price,r);
  return {status:target===cents(current)?'keep':target>cents(current)?'raise':'lower',reason,floor,price:money(price),...e};
+}
+
+// Observed benchmark history, not an inventory or demand forecast.
+export function pricingTrend(current:PricingInsight,previous:PricingInsight|null):PricingInsight{
+ const now=Date.parse(current.seenAt),baseline=previous?.baselinePrice??previous?.buyBoxBase,at=previous?.baselineAt??previous?.seenAt,elapsed=at?now-Date.parse(at):NaN;
+ if(baseline==null||baseline<=0||current.buyBoxBase==null||!Number.isFinite(elapsed)||elapsed<0||elapsed>86400000)return {...current,trend:'unknown',baselinePrice:current.buyBoxBase,baselineAt:current.seenAt};
+ if(elapsed>=1800000){const change=current.buyBoxBase/baseline-1;return {...current,trend:change>=.01?'rising':change<=-.01?'falling':'stable',trendAt:current.seenAt,baselinePrice:current.buyBoxBase,baselineAt:current.seenAt};}
+ if(current.buyBoxBase/baseline-1<=-.01)return {...current,baselinePrice:baseline,baselineAt:at,trend:'falling',trendAt:current.seenAt};
+ const trendAge=previous?.trendAt?now-Date.parse(previous.trendAt):NaN;
+ return {...current,baselinePrice:baseline,baselineAt:at,trend:Number.isFinite(trendAge)&&trendAge>=0&&trendAge<=3600000?previous?.trend??'unknown':'unknown',trendAt:previous?.trendAt};
 }
