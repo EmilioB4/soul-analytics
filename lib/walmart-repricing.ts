@@ -73,9 +73,10 @@ export function recommendWalmartPrice(rule:RepricingRule|null,insight:PricingIns
   if(patient){
    if(stock.daysSupply==null||stock.agingUnits==null||!Number.isFinite(stock.daysSupply)||!Number.isFinite(stock.agingUnits))return hold('Stock age or days of supply is unavailable. Review before holding a premium.',floor);
    if((stock.daysSupply!=null&&stock.daysSupply>60)||(stock.agingUnits!=null&&stock.agingUnits>0))return hold('Slow-moving or aging stock needs review before holding a premium.',floor);
-   const premium=Math.round(cents(insight.buyBoxBase)*(1+r.premiumPct/100));
+   const premium=Math.floor(cents(insight.buyBoxBase)*(1+r.premiumPct/100));
+   if(cents(current)>premium||min>premium)return hold('Your current price or cost floor exceeds the selected premium. Review the event/ROI strategy instead of chasing a lower offer.',floor);
    // A user-selected scenario, not a claim about another seller selling out.
-   target=Math.min(max,Math.max(cents(current),min,premium));
+   target=Math.max(min,Math.min(max,premium));
    reason=(r.strategy==='event'?'Event scenario: '+r.eventLabel+'. ':'Patient ROI strategy. ')+'Preserve a premium within your limits; competitor stock and future demand are not verified.';
   }
   else if(Math.abs(current-insight.buyBoxBase)<.011){target=cents(current);reason='Your price matches the reported Buy Box. Hold instead of undercutting yourself.';}

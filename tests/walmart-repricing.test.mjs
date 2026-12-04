@@ -25,7 +25,7 @@ test('referral minimums, the under-$10 WFS surcharge and fee buffer are counted 
 test('patient and event premiums are bounded scenarios, never competitor sellout predictions',()=>{
  const patient=recommendWalmartPrice(rule({strategy:'patient'}),insight({buyBoxBase:101,buyBoxTotal:101}),stock(),now);assert.equal(patient.status,'raise');assert.ok(patient.price<=105);assert.match(patient.reason,/not verified/);
  const event=rule({strategy:'event',eventStart:'2026-10-01',eventEnd:'2026-12-31',eventLabel:'Q4'});
- const active=recommendWalmartPrice(event,insight(),stock(),now);assert.equal(active.price,100);assert.match(active.reason,/Q4/);
+ const active=recommendWalmartPrice(event,insight({buyBoxBase:99,buyBoxTotal:99}),stock(),now);assert.ok(active.price>=100&&active.price<=100.98);assert.match(active.reason,/Q4/);
  const expired=recommendWalmartPrice({...event,eventEnd:'2026-12-03'},insight(),stock(),now);assert.equal(expired.status,'lower');
  assert.equal(recommendWalmartPrice(event,insight(),stock({daysSupply:90}),now).status,'hold');assert.equal(recommendWalmartPrice(event,insight(),stock({agingUnits:2}),now).status,'hold');
 });
