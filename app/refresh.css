@@ -34,3 +34,18 @@ html[data-soul-theme="light"] .soulRefresh [class*="positive"]{color:#087b61!imp
 .soulRefresh :is(.surfaceHeader,.compareChartHeader,.wnIntPanelHead,.ebayDailyHeader,.wnIntHead,.ttIntDetailTop,.ttIntEfficiency) .eyebrow{display:none}
 
 .soulRefresh .masthead :is(.breadcrumb,.liveMark){display:none}.soulRefresh .mastActions{margin-left:auto}.soulRefresh .workspaceFooter{justify-content:flex-end}
+
+/* Ambient canvas and readable supporting type, shared by every platform. */
+.soulRefresh{--font-support:'DM Sans',ui-sans-serif,system-ui,-apple-system,sans-serif;font-family:var(--font-support);background:var(--bg);position:relative;isolation:isolate}
+.soulRefresh:before{content:'';position:fixed;inset:0;z-index:-1;pointer-events:none;background:radial-gradient(ellipse at 88% 8%,#8b4fe82b,transparent 45%),radial-gradient(ellipse at 12% 35%,#16c7ca16,transparent 44%),radial-gradient(ellipse at 75% 92%,#d84e9a1c,transparent 43%)}
+.soulRefresh .mainColumn{background:transparent}.soulRefresh .sidebar{background:color-mix(in srgb,var(--bg) 88%,transparent);backdrop-filter:blur(20px)}
+.soulRefresh .surface{background:linear-gradient(135deg,#ffffff03,transparent 60%),color-mix(in srgb,var(--panel) 92%,transparent);border-color:color-mix(in srgb,var(--border) 78%,transparent);box-shadow:inset 0 1px #ffffff04,0 12px 32px #0000000b}
+.soulRefresh .pageHeading{margin-bottom:28px}.soulRefresh .content{padding-top:28px}.soulRefresh .pageHeading p{font-size:14px;line-height:1.6}
+.soulRefresh :is(button,input,select,textarea,small,label,dt,th,td){font-family:var(--font-support)}
+.soulRefresh :is(.segment button,.ebayTabs button,.dateRange,.ebayPeriod,.overviewSync,.overviewNotes>summary){font-size:12px}
+.soulRefresh :is(.surfaceHeader p,.sellerInfo small,.estimateDetails,.estimateDetails summary,.overviewNotes,.wnIntHead p){font-size:12px;line-height:1.65}
+.soulRefresh .sellerInfo b{font-size:14px}.soulRefresh .seller{padding:18px 0}.soulRefresh .seller img{object-fit:contain;background:#fff;border-radius:12px}
+.soulRefresh .segment button{min-height:44px;padding:11px 18px}.soulRefresh .outlineBtn{min-height:42px}.soulRefresh .surfaceHeader{margin-bottom:22px}
+html[data-soul-theme="light"] .soulRefresh:before{background:radial-gradient(ellipse at 88% 8%,#a886ff24,transparent 45%),radial-gradient(ellipse at 12% 35%,#35c9d918,transparent 44%),radial-gradient(ellipse at 75% 92%,#ed9dc51c,transparent 43%)}
+html[data-soul-theme="light"] .soulRefresh .surface{background:#ffffffed;box-shadow:0 8px 28px #34326905}
+@media(max-width:1024px){.soulRefresh .content{padding-top:20px}.soulRefresh .pageHeading{margin-bottom:22px}.soulRefresh .pageHeading h1{font-size:28px}.soulRefresh .sellerInfo b{font-size:13px}.soulRefresh .surfaceHeader p{font-size:12px}.soulRefresh .dateRange{font-size:11px}}
