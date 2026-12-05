@@ -35,10 +35,15 @@ export function parsePricingInsight(value:unknown,sku:string,seenAt:string):Pric
  return {sku,current:number(row.currentPrice),buyBoxBase:number(row.buyBoxBasePrice),buyBoxTotal:number(row.buyBoxTotalPrice),external:number(row.competitorPrice),suggested:number(row.suggestedPrice),available:number(row.inventoryCount),fulfillment:String(row.fulfillment??''),promotion,nativeRepricer,seenAt};
 }
 function cents(n:number){return Math.round(n*100);}
-export function repricingEconomics(price:number,r:RepricingRule){
+export type RepricingCosts=Pick<RepricingRule,'cogs'|'referralPct'|'referralMin'|'fulfillment'|'storage'|'inbound'|'prep'|'other'|'bufferPct'>;
+export function repricingEconomics(price:number,r:RepricingCosts){
  const p=cents(price),referral=Math.max(Math.round(p*r.referralPct/100),cents(r.referralMin)),fulfillment=cents(r.fulfillment)+(p<1000?100:0),storage=cents(r.storage),inbound=cents(r.inbound),prep=cents(r.prep),other=cents(r.other);
  const fees=referral+fulfillment+storage+inbound+prep+other,buffer=Math.ceil(fees*r.bufferPct/100),profit=p-cents(r.cogs)-fees-buffer;
  return {profit:profit/100,roi:r.cogs?profit/cents(r.cogs)*100:null,margin:p?profit/p*100:0,fees:{referral:referral/100,fulfillment:fulfillment/100,storage:storage/100,inbound:inbound/100,prep:prep/100,other:other/100,buffer:buffer/100}};
+}
+export function repricingBreakEven(r:RepricingCosts):number|null{
+ let lo=1,hi=10000000;if(repricingEconomics(hi/100,r).profit<0)return null;
+ while(lo<hi){const mid=Math.floor((lo+hi)/2);if(repricingEconomics(mid/100,r).profit>=0)hi=mid;else lo=mid+1;}return lo/100;
 }
 export function recommendWalmartPrice(rule:RepricingRule|null,insight:PricingInsight|null,stock:RepricingStock|null,now=Date.now()):RepricingDecision{
  const hold=(reason:string,floor:number|null=null):RepricingDecision=>({status:'hold',reason,floor,price:null,profit:null,margin:null,roi:null,fees:null});
