@@ -1,4 +1,4 @@
-export type WalmartTransaction={report_date:string;row_index:number;posted_date:string;order_id:string|null;line_id:string|null;sku:string|null;fee_type:string;kind:'fee'|'refund'|'sale'|'tax'|'transfer'|'unknown';amount:number;currency:string;raw:Record<string,unknown>};
+export type WalmartTransaction={funding_status?:'included'|'credit'|'review';funding_reason?:string;report_date:string;row_index:number;posted_date:string;order_id:string|null;line_id:string|null;sku:string|null;fee_type:string;kind:'fee'|'refund'|'sale'|'tax'|'transfer'|'unknown';amount:number;currency:string;raw:Record<string,unknown>};
 export type WalmartSale={order_id:string;line_id:string;order_date:string;sku:string;fulfillment:string};
 export type WalmartFee={order_id:string|null;sku:string|null;fee_date:string;fee_type:string;amount:number;line_id?:string|null;quantity?:number|null};
 const normalize=(s:string)=>s.toLowerCase().replace(/[^a-z0-9]/g,'');
@@ -24,6 +24,7 @@ export function parseWalmartTransaction(raw:Record<string,unknown>,date:string,i
  // product transaction description without turning its price into a fee.
  else if(/^(product price|shipping(?: price| charge)?)$/i.test(amountType))kind=/refund|return/i.test(type)?'refund':/sale/i.test(type)?'sale':'unknown';
  else if(/tax on product|product tax|tax on shipping|shipping tax|^tax$/i.test(amountType))kind='tax';
+ else if(/^total walmart funded savings$/i.test(amountType))kind='fee';
  else if(/commission|referral|fulfill|prep|storage|inbound|label|transport|disposal|removal|return processing|fee|surcharge|chargeback/i.test(combined))kind='fee';
  const value=get('Amount');
  const amount=Number(value.replace(/[$,\s]/g,'').replace(/^\((.*)\)$/,'-$1'));

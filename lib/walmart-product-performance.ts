@@ -2,6 +2,7 @@ import type {WalmartFee} from './walmart-finance';
 export type PerformanceSale={order_id:string;line_id:string;order_date:string;sku:string;product_name:string;fulfillment:string;quantity:number;revenue:number};
 export type PerformanceLine=PerformanceSale&{unitPrice:number;cogs:number|null;fees:number;estimatedFees:number;actualBreakdown:{type:string;amount:number}[];estimatedBreakdown:{type:string;amount:number}[];adjustments:number;recovery:number;profit:number|null;allocated:boolean};
 export type PerformanceProduct={key:string;sku:string;name:string;fulfillment:string;units:number;revenue:number;average:number;highest:number;lowest:number;profit:number|null;margin:number|null;roi:number|null;priced:number;profitable:number;losing:number;breakEven:number;netCogs:number;netRevenue:number;unitCost:number|null;lines:PerformanceLine[]};
+const isSellerLabel=(fee:WalmartFee)=>/shipping label|postage|ship with walmart/i.test(fee.fee_type)&&!/return|refund|tax|fulfill/i.test(fee.fee_type);
 const cents=(n:number)=>Math.round(n*100);
 const key=(s:PerformanceSale)=>JSON.stringify([s.order_id,s.line_id]);
 // Apportion signed cents without losing or inventing a cent on multi-line orders.
@@ -12,10 +13,10 @@ export function walmartProductPerformance(input:{sales:PerformanceSale[];allSale
  const selected=new Map(lines.map(l=>[key(l),l])),byOrder=new Map<string,PerformanceSale[]>();for(const sale of input.allSales){const group=byOrder.get(sale.order_id)||[];group.push(sale);byOrder.set(sale.order_id,group);}
  let excludedFees=0;
  function allocate(events:WalmartFee[],field:'fees'|'estimatedFees'|'adjustments'|'recovery'){
-  for(const event of events){const matches=event.order_id?(byOrder.get(event.order_id)||[]).filter(s=>(!event.sku||s.sku===event.sku)&&(!event.line_id||s.line_id===event.line_id)):[];
+  for(const event of events){const matches=event.order_id?(byOrder.get(event.order_id)||[]).filter(s=>(!event.sku||s.sku===event.sku||isSellerLabel(event)&&!event.line_id)&&(!event.line_id||s.line_id===event.line_id)):[];
    const targets=matches.map(s=>selected.get(key(s))).filter((s):s is PerformanceLine=>!!s),groups=new Set(targets.map(s=>JSON.stringify([s.sku,s.fulfillment])));
    // Keep ambiguous multi-product/account charges outside product-line profit.
-   if(!targets.length||groups.size!==1){if(field==='fees'||field==='estimatedFees')excludedFees+=Number(event.amount);continue;}
+   if(!targets.length||groups.size!==1&&!(isSellerLabel(event)&&matches.every(s=>s.fulfillment==='SF'))){if(field==='fees'||field==='estimatedFees')excludedFees+=Number(event.amount);continue;}
    const proportionalRevenue=/referral|commission|refund|shipping price/i.test(event.fee_type);
    let weights=targets.map(s=>proportionalRevenue?Math.max(0,s.revenue):s.quantity);if(!weights.some(Boolean))weights=targets.map(s=>s.quantity);
    const amounts=split(Number(event.amount),weights);targets.forEach((line,i)=>{line[field]+=amounts[i];if(field==='fees'||field==='estimatedFees')line[field==='fees'?'actualBreakdown':'estimatedBreakdown'].push({type:event.fee_type,amount:amounts[i]});line.allocated||=targets.length>1;});
