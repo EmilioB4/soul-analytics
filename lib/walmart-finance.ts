@@ -1,4 +1,4 @@
-export type WalmartTransaction={funding_status?:'included'|'credit'|'review';funding_resolves_pricing?:boolean;funding_reason?:string;report_date:string;row_index:number;posted_date:string;order_id:string|null;line_id:string|null;sku:string|null;fee_type:string;kind:'fee'|'refund'|'sale'|'tax'|'transfer'|'unknown';amount:number;currency:string;raw:Record<string,unknown>};
+export type WalmartTransaction={source_line_id?:string;funding_status?:'included'|'credit'|'review';funding_resolves_pricing?:boolean;funding_reason?:string;report_date:string;row_index:number;posted_date:string;order_id:string|null;line_id:string|null;sku:string|null;fee_type:string;kind:'fee'|'refund'|'sale'|'tax'|'transfer'|'unknown';amount:number;currency:string;raw:Record<string,unknown>};
 export type WalmartSale={order_id:string;line_id:string;order_date:string;sku:string;fulfillment:string};
 export type WalmartFee={order_id:string|null;sku:string|null;fee_date:string;fee_type:string;amount:number;line_id?:string|null;quantity?:number|null};
 const normalize=(s:string)=>s.toLowerCase().replace(/[^a-z0-9]/g,'');

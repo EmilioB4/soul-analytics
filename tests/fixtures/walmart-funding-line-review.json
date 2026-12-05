@@ -1,0 +1,429 @@
+{
+  "version": 1,
+  "selection": {
+    "start": "2026-01-01",
+    "end": "2026-12-05",
+    "fulfillment": "All"
+  },
+  "orders": [
+    {
+      "order_id": "funded-order-1",
+      "sales": [
+        {
+          "line_id": "1",
+          "sku": "legostartwarsstardestroyer1",
+          "fulfillment": "WFS",
+          "quantity": 1,
+          "revenue": 169.99,
+          "order_date": "2026-11-21",
+          "pricing": {
+            "status": "walmart_funded",
+            "buyerProduct": 159.99,
+            "walmartFunded": 10,
+            "originalProduct": 169.99,
+            "evidence": {
+              "originalPrice": {
+                "amount": "169.99",
+                "currency": "USD"
+              },
+              "walmartFundedIncentive": {
+                "amount": "-10",
+                "currency": "USD"
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "order_id": "funded-order-2",
+      "sales": [
+        {
+          "line_id": "1",
+          "sku": "legostartwarsstardestroyer1",
+          "fulfillment": "WFS",
+          "quantity": 1,
+          "revenue": 179.99,
+          "order_date": "2026-11-21",
+          "pricing": {
+            "status": "walmart_funded",
+            "buyerProduct": 159.99,
+            "walmartFunded": 20,
+            "originalProduct": 179.99,
+            "evidence": {
+              "originalPrice": {
+                "amount": "179.99",
+                "currency": "USD"
+              },
+              "walmartFundedIncentive": {
+                "amount": "-20",
+                "currency": "USD"
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "order_id": "funded-order-3",
+      "sales": [
+        {
+          "line_id": "1",
+          "sku": "legostartwarsstardestroyer1",
+          "fulfillment": "WFS",
+          "quantity": 1,
+          "revenue": 179.99,
+          "order_date": "2026-11-22",
+          "pricing": {
+            "status": "walmart_funded",
+            "buyerProduct": 159.99,
+            "walmartFunded": 20,
+            "originalProduct": 179.99,
+            "evidence": {
+              "originalPrice": {
+                "amount": "179.99",
+                "currency": "USD"
+              },
+              "walmartFundedIncentive": {
+                "amount": "-20",
+                "currency": "USD"
+              }
+            }
+          }
+        }
+      ]
+    }
+  ],
+  "settlements": [
+    {
+      "order_id": "funded-order-1",
+      "line_id": "2",
+      "sku": "legostartwarsstardestroyer1",
+      "posted_date": "2026-11-22",
+      "report_date": "12012026",
+      "row_index": 17,
+      "amount": -6.98,
+      "currency": "USD",
+      "kind": "fee",
+      "source": {
+        "Ship Qty": "",
+        "Amount Type": "Fee/Reimbursement",
+        "Transaction Type": "Adjustment",
+        "Transaction Description": "WFS Fulfillment fee",
+        "Total Walmart Funded Savings Program": ""
+      }
+    },
+    {
+      "order_id": "funded-order-1",
+      "line_id": "2",
+      "sku": "legostartwarsstardestroyer1",
+      "posted_date": "2026-11-22",
+      "report_date": "12012026",
+      "row_index": 18,
+      "amount": 159.99,
+      "currency": "USD",
+      "kind": "sale",
+      "source": {
+        "Ship Qty": "1",
+        "Amount Type": "Product Price",
+        "Transaction Type": "Sale",
+        "Transaction Description": "Purchase",
+        "Total Walmart Funded Savings Program": ""
+      }
+    },
+    {
+      "order_id": "funded-order-1",
+      "line_id": "2",
+      "sku": "legostartwarsstardestroyer1",
+      "posted_date": "2026-11-22",
+      "report_date": "12012026",
+      "row_index": 19,
+      "amount": 9.6,
+      "currency": "USD",
+      "kind": "tax",
+      "source": {
+        "Ship Qty": "1",
+        "Amount Type": "Product tax",
+        "Transaction Type": "Sale",
+        "Transaction Description": "Purchase",
+        "Total Walmart Funded Savings Program": ""
+      }
+    },
+    {
+      "order_id": "funded-order-1",
+      "line_id": "2",
+      "sku": "legostartwarsstardestroyer1",
+      "posted_date": "2026-11-22",
+      "report_date": "12012026",
+      "row_index": 20,
+      "amount": -9.6,
+      "currency": "USD",
+      "kind": "tax",
+      "source": {
+        "Ship Qty": "1",
+        "Amount Type": "Product tax withheld",
+        "Transaction Type": "Sale",
+        "Transaction Description": "Purchase",
+        "Total Walmart Funded Savings Program": ""
+      }
+    },
+    {
+      "order_id": "funded-order-1",
+      "line_id": "2",
+      "sku": "legostartwarsstardestroyer1",
+      "posted_date": "2026-11-22",
+      "report_date": "12012026",
+      "row_index": 21,
+      "amount": -10.88,
+      "currency": "USD",
+      "kind": "fee",
+      "source": {
+        "Ship Qty": "1",
+        "Amount Type": "Commission on Product",
+        "Transaction Type": "Sale",
+        "Transaction Description": "Purchase",
+        "Total Walmart Funded Savings Program": ""
+      }
+    },
+    {
+      "order_id": "funded-order-1",
+      "line_id": "2",
+      "sku": "legostartwarsstardestroyer1",
+      "posted_date": "2026-11-22",
+      "report_date": "12012026",
+      "row_index": 22,
+      "amount": 10,
+      "currency": "USD",
+      "kind": "fee",
+      "funding_status": "review",
+      "funding_reason": "Funding has no unique purchase-order/line/SKU match.",
+      "source": {
+        "Ship Qty": "1",
+        "Amount Type": "Total Walmart Funded Savings",
+        "Transaction Type": "Sale",
+        "Transaction Description": "Purchase",
+        "Total Walmart Funded Savings Program": ""
+      }
+    },
+    {
+      "order_id": "funded-order-2",
+      "line_id": "2",
+      "sku": "legostartwarsstardestroyer1",
+      "posted_date": "2026-11-22",
+      "report_date": "12012026",
+      "row_index": 90,
+      "amount": 159.99,
+      "currency": "USD",
+      "kind": "sale",
+      "source": {
+        "Ship Qty": "1",
+        "Amount Type": "Product Price",
+        "Transaction Type": "Sale",
+        "Transaction Description": "Purchase",
+        "Total Walmart Funded Savings Program": ""
+      }
+    },
+    {
+      "order_id": "funded-order-2",
+      "line_id": "2",
+      "sku": "legostartwarsstardestroyer1",
+      "posted_date": "2026-11-22",
+      "report_date": "12012026",
+      "row_index": 91,
+      "amount": 13.2,
+      "currency": "USD",
+      "kind": "tax",
+      "source": {
+        "Ship Qty": "1",
+        "Amount Type": "Product tax",
+        "Transaction Type": "Sale",
+        "Transaction Description": "Purchase",
+        "Total Walmart Funded Savings Program": ""
+      }
+    },
+    {
+      "order_id": "funded-order-2",
+      "line_id": "2",
+      "sku": "legostartwarsstardestroyer1",
+      "posted_date": "2026-11-22",
+      "report_date": "12012026",
+      "row_index": 92,
+      "amount": -13.2,
+      "currency": "USD",
+      "kind": "tax",
+      "source": {
+        "Ship Qty": "1",
+        "Amount Type": "Product tax withheld",
+        "Transaction Type": "Sale",
+        "Transaction Description": "Purchase",
+        "Total Walmart Funded Savings Program": ""
+      }
+    },
+    {
+      "order_id": "funded-order-2",
+      "line_id": "2",
+      "sku": "legostartwarsstardestroyer1",
+      "posted_date": "2026-11-22",
+      "report_date": "12012026",
+      "row_index": 93,
+      "amount": -11.52,
+      "currency": "USD",
+      "kind": "fee",
+      "source": {
+        "Ship Qty": "1",
+        "Amount Type": "Commission on Product",
+        "Transaction Type": "Sale",
+        "Transaction Description": "Purchase",
+        "Total Walmart Funded Savings Program": ""
+      }
+    },
+    {
+      "order_id": "funded-order-2",
+      "line_id": "2",
+      "sku": "legostartwarsstardestroyer1",
+      "posted_date": "2026-11-22",
+      "report_date": "12012026",
+      "row_index": 94,
+      "amount": 20,
+      "currency": "USD",
+      "kind": "fee",
+      "funding_status": "review",
+      "funding_reason": "Funding has no unique purchase-order/line/SKU match.",
+      "source": {
+        "Ship Qty": "1",
+        "Amount Type": "Total Walmart Funded Savings",
+        "Transaction Type": "Sale",
+        "Transaction Description": "Purchase",
+        "Total Walmart Funded Savings Program": ""
+      }
+    },
+    {
+      "order_id": "funded-order-2",
+      "line_id": "2",
+      "sku": "legostartwarsstardestroyer1",
+      "posted_date": "2026-11-22",
+      "report_date": "12012026",
+      "row_index": 95,
+      "amount": -6.98,
+      "currency": "USD",
+      "kind": "fee",
+      "source": {
+        "Ship Qty": "",
+        "Amount Type": "Fee/Reimbursement",
+        "Transaction Type": "Adjustment",
+        "Transaction Description": "WFS Fulfillment fee",
+        "Total Walmart Funded Savings Program": ""
+      }
+    },
+    {
+      "order_id": "funded-order-3",
+      "line_id": "3",
+      "sku": "legostartwarsstardestroyer1",
+      "posted_date": "2026-11-23",
+      "report_date": "12012026",
+      "row_index": 257,
+      "amount": 159.99,
+      "currency": "USD",
+      "kind": "sale",
+      "source": {
+        "Ship Qty": "1",
+        "Amount Type": "Product Price",
+        "Transaction Type": "Sale",
+        "Transaction Description": "Purchase",
+        "Total Walmart Funded Savings Program": ""
+      }
+    },
+    {
+      "order_id": "funded-order-3",
+      "line_id": "3",
+      "sku": "legostartwarsstardestroyer1",
+      "posted_date": "2026-11-23",
+      "report_date": "12012026",
+      "row_index": 258,
+      "amount": 11.2,
+      "currency": "USD",
+      "kind": "tax",
+      "source": {
+        "Ship Qty": "1",
+        "Amount Type": "Product tax",
+        "Transaction Type": "Sale",
+        "Transaction Description": "Purchase",
+        "Total Walmart Funded Savings Program": ""
+      }
+    },
+    {
+      "order_id": "funded-order-3",
+      "line_id": "3",
+      "sku": "legostartwarsstardestroyer1",
+      "posted_date": "2026-11-23",
+      "report_date": "12012026",
+      "row_index": 259,
+      "amount": -11.2,
+      "currency": "USD",
+      "kind": "tax",
+      "source": {
+        "Ship Qty": "1",
+        "Amount Type": "Product tax withheld",
+        "Transaction Type": "Sale",
+        "Transaction Description": "Purchase",
+        "Total Walmart Funded Savings Program": ""
+      }
+    },
+    {
+      "order_id": "funded-order-3",
+      "line_id": "3",
+      "sku": "legostartwarsstardestroyer1",
+      "posted_date": "2026-11-23",
+      "report_date": "12012026",
+      "row_index": 260,
+      "amount": -11.52,
+      "currency": "USD",
+      "kind": "fee",
+      "source": {
+        "Ship Qty": "1",
+        "Amount Type": "Commission on Product",
+        "Transaction Type": "Sale",
+        "Transaction Description": "Purchase",
+        "Total Walmart Funded Savings Program": ""
+      }
+    },
+    {
+      "order_id": "funded-order-3",
+      "line_id": "3",
+      "sku": "legostartwarsstardestroyer1",
+      "posted_date": "2026-11-23",
+      "report_date": "12012026",
+      "row_index": 261,
+      "amount": 20,
+      "currency": "USD",
+      "kind": "fee",
+      "funding_status": "review",
+      "funding_reason": "Funding has no unique purchase-order/line/SKU match.",
+      "source": {
+        "Ship Qty": "1",
+        "Amount Type": "Total Walmart Funded Savings",
+        "Transaction Type": "Sale",
+        "Transaction Description": "Purchase",
+        "Total Walmart Funded Savings Program": ""
+      }
+    },
+    {
+      "order_id": "funded-order-3",
+      "line_id": "3",
+      "sku": "legostartwarsstardestroyer1",
+      "posted_date": "2026-11-23",
+      "report_date": "12012026",
+      "row_index": 262,
+      "amount": -6.98,
+      "currency": "USD",
+      "kind": "fee",
+      "source": {
+        "Ship Qty": "",
+        "Amount Type": "Fee/Reimbursement",
+        "Transaction Type": "Adjustment",
+        "Transaction Description": "WFS Fulfillment fee",
+        "Total Walmart Funded Savings Program": ""
+      }
+    }
+  ]
+}
