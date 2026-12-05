@@ -34,3 +34,14 @@ test('YTD and daily profit recover from stale order pricing review when actual s
  const {calculateDailySummary}=load('walmart-daily-summary');assert.equal(calculateDailySummary({...input,day:'2026-11-30',costsReady:true,recoveriesReady:true}).profit,46.99);
  assert.equal(walmartSummary({...input,settlements:rows.map(r=>r.fee_type==='Total Walmart Funded Savings'?{...r,amount:19}:r)}).profit,null);
 });
+test('captured line-number mismatch restores combined YTD and daily profit with actual fees and no duplicate funding',()=>{
+ const fixture=JSON.parse(fs.readFileSync(new URL('./fixtures/walmart-funding-line-review.json',import.meta.url),'utf8'));
+ const sales=fixture.orders.flatMap(o=>o.sales.map(s=>({...s,order_id:o.order_id})));
+ const settlements=fixture.settlements.map(({source,funding_status,funding_reason,...row})=>({...row,raw:source}));
+ const input={...base,sales,settlements,costs:[{sku:sales[0].sku,unit_cogs:118.71}],start:'2026-01-01',end:'2026-12-05'};
+ const summary=walmartSummary(input);
+ assert.equal(summary.sales,529.97);assert.equal(summary.deductions,54.86);assert.equal(summary.cogs,356.13);assert.equal(summary.profit,118.98);assert.equal(summary.partial,false);
+ const {calculateDailySummary}=load('walmart-daily-summary');
+ const daily=calculateDailySummary({...input,day:'2026-11-21',costsReady:true,recoveriesReady:true});
+ assert.equal(daily.profit,76.20);
+});

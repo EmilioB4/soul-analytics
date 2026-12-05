@@ -7,8 +7,25 @@ export function isWalmartFundedSavings(row:WalmartTransaction){
  const type=field(row,'Amount Type');
  return /^total walmart funded savings$/i.test(String(type??row.fee_type).trim());
 }
+// Order and reconciliation APIs can number the same SKU differently. Resolve only
+// a one-to-one PO/SKU relationship, with a single settlement line and no competing
+// saved line. Apply the alias to every settlement component, not just funding.
+export function alignWalmartSettlementLines(sales:Sale[],rows:WalmartTransaction[]):WalmartTransaction[]{
+ const byOrder=new Map<string,Sale[]>();
+ for(const sale of sales){const group=byOrder.get(sale.order_id)||[];group.push(sale);byOrder.set(sale.order_id,group);}
+ const sourceLines=new Map<string,Set<string>>();
+ for(const row of rows){if(!row.order_id||!row.sku||!row.line_id)continue;const key=JSON.stringify([row.order_id,row.sku]);const lines=sourceLines.get(key)||new Set<string>();lines.add(row.line_id);sourceLines.set(key,lines);}
+ return rows.map(row=>{
+  if(!row.order_id||!row.sku||!row.line_id)return {...row};
+  const order=byOrder.get(row.order_id)||[],sameSku=order.filter(s=>s.sku===row.sku);
+  if(sameSku.length!==1||order.some(s=>s.line_id===row.line_id)||sourceLines.get(JSON.stringify([row.order_id,row.sku]))?.size!==1)return {...row};
+  const sale=sameSku[0];
+  return {...row,source_line_id:row.source_line_id??row.line_id,line_id:sale.line_id};
+ });
+}
 // Reconcile read-time copies; never mutate stored reports or assume a catalog price.
 export function reconcileWalmartFundedSavings(sales:Sale[],rows:WalmartTransaction[]):WalmartTransaction[]{
+ rows=alignWalmartSettlementLines(sales,rows);
  const result=rows.map(row=>({...row})),groups=new Map<string,{sale:Sale;indices:number[]}>();
  const byOrder=new Map<string,Sale[]>();for(const sale of sales){const lines=byOrder.get(sale.order_id)||[];lines.push(sale);byOrder.set(sale.order_id,lines);}
  const matches=(row:WalmartTransaction)=>row.order_id?(byOrder.get(row.order_id)||[]).filter(s=>(!row.line_id||s.line_id===row.line_id)&&(!row.sku||s.sku===row.sku)):[];
