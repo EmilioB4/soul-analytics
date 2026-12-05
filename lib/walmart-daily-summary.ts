@@ -1,4 +1,4 @@
-import {allocateWalmartFees,settlementFees,unclassifiedWalmartTransactions,walmartUnitCosts,type WalmartSale,type WalmartFee,type WalmartTransaction} from './walmart-finance';
+import {allocateWalmartFees,settlementFees,unclassifiedWalmartTransactions,scopedWalmartTransactions,walmartUnitCosts,type WalmartSale,type WalmartFee,type WalmartTransaction} from './walmart-finance';
 import {feeReserves,type FeeProfile} from './walmart-fee-reserves';
 import {walmartRefundAccounting} from './walmart-refund-accounting';
 import type {WalmartReturn,ReturnRecovery} from './walmart-returns';
@@ -24,7 +24,7 @@ export function calculateDailySummary(input:DailyInput):DailySummary{
  const reserves=feeReserves(selected,actual.included,input.profiles,sales,allFees);
  // Missing recovery records do not make original sold COGS unknown. Keep those
  // costs in the estimate and never invent a returned-inventory credit.
- const pricingReview=walmartPricingReview(selected,input.settlements);
+ const pricingReview=walmartPricingReview(selected,scopedWalmartTransactions(sales,input.settlements,day,'All',day));
  const complete=!pricingReview&&input.financeReady&&input.returnsReady&&input.costsReady&&!missing&&!unknown;
  const cogs=selected.reduce((n,s)=>n+s.quantity*(costs.get(s.sku)||0),0)-(input.recoveriesReady?refunds.recoveredCost:0);
  const reason=pricingReview?'Walmart-funded pricing needs review':!input.costsReady||missing?'Product costs are missing':!input.returnsReady?'Refund data unavailable':!input.financeReady?'Fee data unavailable':unknown?'Unclassified settlement charges':!input.recoveriesReady?'Return credits unavailable; original COGS retained'+(reserves.total?'; includes estimated fees':''):reserves.total?'Includes estimated fees':'Provisional; unrecorded costs may remain';
