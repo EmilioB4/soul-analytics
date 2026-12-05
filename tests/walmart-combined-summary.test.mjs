@@ -25,3 +25,12 @@ test('funded savings clears legacy unknowns and counts a credit only when absent
  const buyerOnly=walmartSummary({...base,sales:[{...sale,revenue:159.99}],settlements:rows});assert.equal(buyerOnly.profit,46.99);assert.equal(buyerOnly.deductions,13);
 });
 test('SF labels and WFS fees produce one combined PNL; a late imported label replaces the manual cost',()=>{const sf={...sale,order_id:'sf-order',fulfillment:'SF',revenue:100};const label={transaction_id:'soul-sf-label:sf-order:1',order_id:'sf-order',sku:'sku',fee_date:'2026-11-30',fee_type:'Seller shipping label',amount:8};const input={...base,sales:[sale,sf],costs:[{sku:'sku',unit_cogs:40}],fees:[label]};const result=walmartSummary(input);assert.equal(result.sales,279.99);assert.equal(result.cogs,80);assert.equal(result.deductions,55.75);assert.equal(result.profit,144.24);const posted={report_date:'2026-11-30',row_index:1,posted_date:'2026-11-30',order_id:'sf-order',line_id:'1',sku:'sku',fee_type:'Shipping label purchase',kind:'fee',amount:-7,currency:'USD',raw:{}};assert.equal(walmartSummary({...input,settlements:[posted]}).profit,145.24);});
+test('YTD and daily profit recover from stale order pricing review when actual settlement proves the funding',()=>{
+ const reviewed={...sale,pricing:{version:1,status:'review',buyerProduct:159.99,buyerTotal:171.59,walmartFunded:0,originalProduct:null,customerOrderId:'customer',reviewReason:'invalid_incentive_amount'}};
+ const transaction=(fee_type,amount,kind='fee')=>({report_date:'2026-11-30',row_index:1,posted_date:'2026-11-30',order_id:'order',line_id:'1',sku:'sku',fee_type,kind,amount,currency:'USD',raw:{'Amount Type':fee_type,'Transaction Type':'Sale'}});
+ const rows=[transaction('Product Price',159.99,'sale'),transaction('Total Walmart Funded Savings',20,'unknown'),transaction('Referral commission',-27),transaction('WFS fulfillment',-6)];
+ const input={...base,sales:[reviewed],settlements:rows,start:'2026-01-01',end:'2026-12-04'};
+ assert.equal(walmartSummary(input).profit,46.99);
+ const {calculateDailySummary}=load('walmart-daily-summary');assert.equal(calculateDailySummary({...input,day:'2026-11-30',costsReady:true,recoveriesReady:true}).profit,46.99);
+ assert.equal(walmartSummary({...input,settlements:rows.map(r=>r.fee_type==='Total Walmart Funded Savings'?{...r,amount:19}:r)}).profit,null);
+});

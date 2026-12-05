@@ -12,7 +12,7 @@ export function reconcileWalmartFundedSavings(sales:Sale[],rows:WalmartTransacti
  const result=rows.map(row=>({...row})),groups=new Map<string,{sale:Sale;indices:number[]}>();
  const byOrder=new Map<string,Sale[]>();for(const sale of sales){const lines=byOrder.get(sale.order_id)||[];lines.push(sale);byOrder.set(sale.order_id,lines);}
  const matches=(row:WalmartTransaction)=>row.order_id?(byOrder.get(row.order_id)||[]).filter(s=>(!row.line_id||s.line_id===row.line_id)&&(!row.sku||s.sku===row.sku)):[];
- const mark=(indices:number[],status:'included'|'credit'|'review',reason:string)=>{for(const i of indices)result[i]={...result[i],kind:status==='included'?'transfer':'fee',funding_status:status,funding_reason:reason};};
+ const mark=(indices:number[],status:'included'|'credit'|'review',reason:string,resolvesPricing=false)=>{for(const i of indices)result[i]={...result[i],kind:status==='included'?'transfer':'fee',funding_status:status,funding_reason:reason,funding_resolves_pricing:resolvesPricing};};
  rows.forEach((row,i)=>{
   if(!isWalmartFundedSavings(row)||row.funding_status)return;
   const program=String(field(row,'Total Walmart Funded Savings Program')??'');
@@ -35,10 +35,9 @@ export function reconcileWalmartFundedSavings(sales:Sale[],rows:WalmartTransacti
   if(p?.status==='walmart_funded'&&cents(p.walmartFunded)===funding&&p.originalProduct!=null&&cents(p.originalProduct)===seller&&cents(p.buyerProduct)+funding===seller&&(product===null||product===cents(p.buyerProduct)||product===seller)){
    mark(indices,'included','Already included in the reconciled order-time seller revenue.');continue;
   }
-  if(p?.status==='review'){mark(indices,'review','The order funding evidence is still inconsistent.');continue;}
   if(p?.status==='walmart_funded'){mark(indices,'review','Settlement savings do not match the order-time funding amount.');continue;}
-  if(product!==null&&product+funding===seller){mark(indices,'included','Settlement product price plus funding already equals recorded seller revenue.');continue;}
-  if(product!==null&&product===seller){mark(indices,'credit','Separate settlement credit not included in the recorded product price.');continue;}
+  if(product!==null&&product+funding===seller){mark(indices,'included','Settlement product price plus funding already equals recorded seller revenue.',true);continue;}
+  if(product!==null&&product===seller){mark(indices,'credit','Separate settlement credit not included in the recorded product price.',true);continue;}
   mark(indices,'review','Cannot establish whether the funding is already included in seller revenue.');
  }
  return result;

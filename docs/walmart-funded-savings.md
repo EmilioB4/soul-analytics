@@ -29,3 +29,9 @@ The owner-authenticated label endpoint verifies the saved sale is SF and writes 
 SF estimates include category referral fees and actual shipping labels, excluding WFS fulfillment, storage, inbound and prep estimates. Missing SF label costs are explicitly flagged; estimates exclude those unknown costs. WFS rows show fulfillment covered by WFS fees. Shared imported SF labels may be allocated by units for product contributions, with the allocation identified in history.
 
 Select **All** fulfillment for one SF + WFS overview P&L. Combined Analytics and daily summaries consume the same signed label expenses. No migration is required.
+
+## Clearing an old order-pricing review
+
+The original order can have `pricing.status = review` because its incentive fields were absent or ambiguous at import time. A later, uniquely matched settlement can resolve that uncertainty. If settlement product price plus funded savings equals the recorded seller revenue, funding is already included. If settlement product price equals recorded revenue, the separately posted savings are a credit. Those exact arithmetic proofs can now clear the old review gate for that order/line/SKU only.
+
+The derived settlement rows carry the reconciliation proof; a matching credit from another order cannot clear a review. Reversals, conflicting validated funding and missing settlement evidence remain unresolved. Original order and report data are not overwritten. Daily order history displays **Funding verified in settlement** rather than a stale mismatch warning for resolved rows. This applies to existing imports without a migration or resync.
