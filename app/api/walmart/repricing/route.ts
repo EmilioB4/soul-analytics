@@ -16,7 +16,9 @@ export async function GET(req:NextRequest){try{
  client.from('walmart_repricing_history').select('id,sku,kind,data,created_at').eq('owner_id',user.id).order('created_at',{ascending:false}).limit(20),
  client.from('walmart_sales').select('sku,quantity,order_date').eq('owner_id',user.id).gte('order_date',since).lte('order_date',today).limit(5000)]);
  if(stock.error)throw Error('Sync WFS inventory before using repricing recommendations.');
- if(rules.error||insights.error||history.error)return NextResponse.json({error:setup,setupRequired:true},{status:503});
+ const storageErrors=[rules.error,insights.error,history.error].filter(Boolean);
+ const setupRequired=storageErrors.length>0&&storageErrors.every(e=>['42P01','42703','PGRST205','PGRST204'].includes(e!.code));
+ if(storageErrors.length&&!setupRequired)throw Error('Repricing storage could not be verified. Refresh or check database access; saved rules were not changed.');
  if([stock,rules,insights,costs,fees].some(result=>(result.data||[]).length>=2000))throw Error('This preview supports fewer than 2,000 records per source; no partial catalog was returned.');
  const items=(stock.data||[]).map(row=>{
  const rule=(rules.data||[]).find(r=>r.sku===row.sku),insight=(insights.data||[]).find(r=>r.sku===row.sku),cost=(costs.error?[]:costs.data||[]).find(r=>r.sku===row.sku),profile=(fees.error?[]:fees.data||[]).find(r=>r.sku===row.sku);
@@ -24,7 +26,7 @@ export async function GET(req:NextRequest){try{
  return {sku:row.sku,name:row.data.name||row.sku,available:row.data.available,condition:row.data.condition,rule:rule?.data||null,version:rule?.updated_at||null,insight:insight?.data||null,seed:{cogs:cost?.unit_cogs??null,profile:profile?.data||null},stock:context,
  decision:recommendWalmartPrice(rule?.data as RepricingRule||null,insight?.data as PricingInsight||null,context)};
  });
- return NextResponse.json({items,history:history.data||[],sourceWarnings:[...(sales.error||(sales.data||[]).length>=5000?['Sales pace is unavailable or incomplete; no sell-through forecast is inferred.']:[]),...(costs.error?['Saved product costs unavailable; enter and confirm costs per SKU.']:[]),...(fees.error?['Saved fee profiles unavailable; confirm fees per SKU.']:[])]},{headers:{'Cache-Control':'private, no-store'}});
+ return NextResponse.json({items,setupRequired,setupMessage:setupRequired?setup:null,history:history.data||[],sourceWarnings:[...(sales.error||(sales.data||[]).length>=5000?['Sales pace is unavailable or incomplete; no sell-through forecast is inferred.']:[]),...(costs.error?['Saved product costs unavailable; enter and confirm costs per SKU.']:[]),...(fees.error?['Saved fee profiles unavailable; confirm fees per SKU.']:[])]},{headers:{'Cache-Control':'private, no-store'}});
 }catch(e){return NextResponse.json({error:e instanceof Error?e.message:'Could not load repricing recommendations.'},{status:503});}}
 export async function POST(req:NextRequest){try{
  const user=await owner(req.headers.get('authorization'));if(!user)return NextResponse.json({error:'Unauthorized'},{status:401});
