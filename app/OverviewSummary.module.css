@@ -18,3 +18,6 @@
 @media(max-width:600px){.hero{padding:25px 22px;border-radius:27px}.highlights{gap:17px;margin:28px 0 20px}.primary>span,.profit>span{font-size:12px}.primary strong,.profit strong{font-size:clamp(25px,6.8vw,37px);letter-spacing:-1px}.profit{padding-left:17px}.primary small{font-size:11px}.metrics{gap:28px}.metrics dt{font-size:12px}.metrics dd{font-size:21px}}
 @media(max-width:360px){.profit{padding:18px 0 0}.primary strong,.profit strong{font-size:34px}}
 @media(max-width:600px){.longAmounts .profit{padding:18px 0 0}}
+
+/* Supporting P&L ratios wrap cleanly alongside order counts. */
+.metrics{flex-wrap:wrap;row-gap:18px}
