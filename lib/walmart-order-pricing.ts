@@ -34,6 +34,6 @@ export function walmartLinePricing(line:unknown,quantity:number,customerOrderId:
  const pricing:WalmartOrderPricing={version:1,buyerProduct:(status==='walmart_funded'?revenue-funding:product)/100,buyerTotal:buyerTotal/100,walmartFunded:funding/100,originalProduct:originalProduct===null?null:originalProduct/100,status,customerOrderId:typeof customerOrderId==='string'?customerOrderId:null,...(funded?{evidence:{originalPrice:safeMoney(incentive.originalPrice),walmartFundedIncentive:safeMoney(incentive.walmartFundedIncentive)}}:{}),...(reviewReason?{reviewReason}:{})};
  return {revenue:revenue/100,pricing};
 }
-export function walmartPricingReview(sales:{pricing?:WalmartOrderPricing|null}[],settlements:{kind:string;raw?:Record<string,unknown>}[]){
- return sales.some(s=>s.pricing?.status==='review')||settlements.some(s=>s.kind==='fee'&&Object.entries(s.raw||{}).some(([k,v])=>/transaction.*description|amount.*type/i.test(k)&&/walmart[\s_-]*funded/i.test(String(v))));
+export function walmartPricingReview(sales:{pricing?:WalmartOrderPricing|null}[],settlements:{kind:string;raw?:Record<string,unknown>;funding_status?:'included'|'credit'|'review'}[]){
+ return sales.some(s=>s.pricing?.status==='review')||settlements.some(s=>s.funding_status==='review'||s.kind==='fee'&&s.funding_status!=='credit'&&Object.entries(s.raw||{}).some(([k,v])=>/transaction.*description|amount.*type/i.test(k)&&/walmart[\s_-]*funded/i.test(String(v))));
 }
