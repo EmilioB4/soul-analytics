@@ -1,0 +1,24 @@
+import test from 'node:test';import assert from 'node:assert/strict';import fs from 'node:fs';import vm from 'node:vm';import ts from 'typescript';
+const at=new Date().toISOString();
+function setup({authorized=true,mode='sandbox',secret='synthetic-secret-more-than16',lease=true}={}){
+ const calls=[],exports={},bodyRule={cogs:40},stock={sku:'sku',data:{available:8,condition:'NEW'},last_seen_at:at,stale:false};
+ const database={from:table=>{const chain={select:()=>chain,eq:(key,value)=>{calls.push({table,key,value});return chain;},maybeSingle:async()=>({data:table==='walmart_repricing_rules'?{data:bodyRule,updated_at:at}:stock})};return chain;},rpc:async(name,args)=>{calls.push({name,args});return {data:name==='claim_walmart_repricing_jobs'?[{owner_id:'owner',sku:'sku',mode:'sandbox'}]:name==='walmart_repricing_sources'?{productCost:40,feeProfile:null}:name==='claim_walmart_repricing_check'?lease:true};}};
+ const mocks={'next/server':{NextResponse:{json:(body,options={})=>({body,status:options.status||200})}},'../../../../../lib/tiktok':{owner:async()=>authorized?{id:'owner'}:null,db:()=>database},'../../../../../lib/walmart-api':{walmartAccessToken:async owner=>{calls.push({credentialOwner:owner});return 'synthetic-access';}},'../../../../../lib/automation':{automationConfig:()=>({origin:'https://synthetic.example',secret:'synthetic-config-secret'})},'../../../../../lib/walmart-auto-repricing':{repricingMode:()=>mode,automationBand:()=>({minimum:95,maximum:105,current:100,expiresAt:new Date(Date.now()+86400000).toISOString()}),getLivePricing:async()=>({current:100}),runAutoRepricingJob:async job=>{calls.push({worker:job});return {state:'hold'};}}};
+ function module(path){const out={};const code=ts.transpileModule(fs.readFileSync(new URL(path,import.meta.url),'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText;vm.runInNewContext(code,{exports:out,require:id=>mocks[id],Date,JSON,Error,Promise,process:{env:{CRON_SECRET:secret}}});return out;}
+ const api=module('../app/api/walmart/repricing/automation/route.ts'),cron=module('../app/api/walmart/repricing/cron/route.ts');
+ return {calls,post:body=>api.POST({headers:new Headers(),text:async()=>JSON.stringify(body)}),get:()=>api.GET({headers:new Headers()}),cron:auth=>cron.GET({headers:new Headers(auth?{authorization:auth}:{})})};
+}
+test('automation never runs for unsigned users or an unsigned cron; off mode blocks activation',async()=>{
+ const denied=setup({authorized:false});assert.equal((await denied.post({action:'enable',sku:'sku'})).status,401);assert.equal((await denied.get()).status,401);assert.equal(denied.calls.length,0);
+ const cron=setup();assert.equal((await cron.cron()).status,401);assert.equal(cron.calls.length,0);
+ const off=setup({mode:'off'});assert.equal((await off.post({action:'enable',mode:'off',sku:'sku',version:at,acknowledgeLivePrices:true})).status,409);assert.equal(off.calls.length,0);
+ const missing=setup({secret:''});assert.equal((await missing.cron('Bearer ')).status,401);assert.equal(missing.calls.length,0);
+});
+test('reviewing automation is read-only; activation requires exact approved band, mode and acknowledgment',async()=>{
+ const preview=setup();assert.equal((await preview.post({action:'preview',sku:'sku',version:at})).status,200);assert.equal(preview.calls.some(c=>c.name==='arm_walmart_repricing'),false);
+ for(const bad of [{acknowledgeLivePrices:false},{approvedMin:1},{mode:'live'}]){const s=setup();const response=await s.post({action:'enable',sku:'sku',version:at,mode:'sandbox',approvedMin:95,approvedMax:105,acknowledgeLivePrices:true,...bad});assert.ok(response.status>=400);assert.equal(s.calls.some(c=>c.name==='arm_walmart_repricing'),false);}
+ const s=setup();const response=await s.post({action:'enable',sku:'sku',version:at,mode:'sandbox',approvedMin:95,approvedMax:105,acknowledgeLivePrices:true,owner_id:'attacker'});assert.equal(response.status,200);const armed=s.calls.find(c=>c.name==='arm_walmart_repricing');assert.equal(armed.args.p_owner,'owner');assert.equal(armed.args.p_min,95);assert.equal(armed.args.p_max,105);assert.ok(!JSON.stringify(response.body).includes('synthetic-config-secret'));
+});
+test('global stop is owner-scoped and works with deployment execution off',async()=>{const s=setup({mode:'off'});assert.equal((await s.post({action:'stop_all',owner_id:'attacker'})).status,200);const stopped=s.calls.find(c=>c.name==='stop_walmart_repricing');assert.equal(stopped.args.p_owner,'owner');assert.equal(stopped.args.p_sku,null);});
+
+test('an authorized cron claims and processes only server-provided jobs',async()=>{const s=setup();const r=await s.cron('Bearer synthetic-secret-more-than16');assert.equal(r.status,200);assert.equal(r.body.checked,1);assert.equal(s.calls.find(c=>c.worker).worker.owner_id,'owner');assert.ok(!JSON.stringify(r.body).includes('synthetic-secret'));});

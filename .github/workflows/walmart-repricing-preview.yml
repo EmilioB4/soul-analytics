@@ -1,0 +1,32 @@
+name: Walmart repricing checks
+on:
+  push:
+    branches: [feat/walmart-repricing-preview]
+  pull_request:
+    paths:
+      - 'lib/walmart-*repricing.ts'
+      - 'app/WalmartRepricing*'
+      - 'app/api/walmart/repricing/**'
+      - 'supabase/walmart_repricing*.sql'
+      - 'tests/walmart-*repricing*'
+      - '.github/workflows/walmart-repricing-preview.yml'
+permissions:
+  contents: read
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      NEXT_PUBLIC_SUPABASE_URL: https://repricing-preview.supabase.co
+      NEXT_PUBLIC_SUPABASE_ANON_KEY: preview-only
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-package-lock
+      - run: node --experimental-strip-types --test --test-concurrency=1 tests/*.test.mjs
+      - run: npm run test:isolation
+      - run: npm run build
