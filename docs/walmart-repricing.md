@@ -68,3 +68,19 @@ Sources checked December 4, 2026:
 - https://marketplacelearn.walmart.com/guides/Walmart%20Fulfillment%20Services%20(WFS)/WFS%20basics/wfs-reports-storage-report-overview
 
 Walmart's public Items API does not guarantee the fulfillment-center measured package dimensions or a ready per-SKU fulfillment/storage quote. This feature does not invent a fee endpoint or scrape retail dimensions as packaged measurements. Without matched charges, a saved allowance or packaged measurements, the corresponding cost remains missing.
+
+## Price-change Discord alerts
+
+Install `supabase/walmart_repricing_alerts.sql` after the base repricing and automation SQL, then deploy the alert UI/API/worker together. The migration sends nothing and enables no accounts. On WFS Repricing, expand **Discord price-change alerts**, choose your saved Walmart sale webhook or paste a separate Discord webhook, enable alerts and save. Destinations use the existing `TIKTOK_TOKEN_ENCRYPTION_KEY`. Delivery runs through the existing repricing minute scheduler; check that its trusted URL and `CRON_SECRET` are configured. No additional scheduler is required.
+
+Only future `automation_verified` history entries in **live** mode queue a notification, atomically with recording confirmation. The worker records the approved prior price and Walmart-read-back new price; suggestions, accepted-but-pending writes, uncertain writes, sandbox runs and outside/manual price edits do not announce a successful SOUL price change. The message uses the shared compact product name, matching Walmart photo lookup with an exact LEGO set fallback, SOUL logo, old price, new price and absolute/percentage change. A missing verified image does not block the alert.
+
+The private outbox deduplicates by history event and claims one delivery at a time with an expiring lease. Explicit Discord rate limits retry up to five attempts. Timeouts, ambiguous server failures and stale in-flight sends become **uncertain** and are not automatically resent. Inspect Discord before any manual recovery. Updating settings cancels queued events; an already in-progress send may finish. Encrypted webhook tokens are never returned by the settings API. Existing accounts must explicitly opt in; there is no historical backfill.
+
+## Cost-entry guidance
+
+The cost form links delivery/storage fields directly to packaged-measurement estimates. Warehouse shipping has a shipment-bill/units calculator and an explicit no-inbound-cost action. Extra costs have an explicit **No other costs** action. Missing values remain unknown. Native browser “fill out this field” bubbles are replaced by named validation messages and focus on the missing field. Referral settings and the safety cushion live under an advanced disclosure.
+
+## Walmart overview profit scope
+
+Unclassified settlement activity now uses the same sale-date/fulfillment allocation scope as fee deductions. An unrelated historical or seller-fulfilled transaction no longer hides this week's WFS profit. Relevant unknown transactions still withhold profit and are listed under **Why profit needs review**, including their dates, amounts and identities. Combined analytics and daily summaries use the same scope. Null, blank and invalid product costs remain missing; only a saved numeric zero counts as a zero cost.

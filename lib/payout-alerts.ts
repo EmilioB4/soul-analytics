@@ -7,7 +7,7 @@ export async function sendDiscord(webhook:string,message:unknown){
  const url=new URL(discordWebhookUrl(webhook));url.searchParams.set('wait','true');
  try{
   const response=await fetch(url,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(message),redirect:'error',signal:AbortSignal.timeout(8000)});
-  if(response.status===429){let seconds=60;try{const body=await response.json();seconds=Math.min(86400,Math.max(1,Number(body.retry_after)||60));}catch{}return {state:'retry' as const,retrySeconds:seconds};}
+  if(response.status===429){let seconds=60;try{const body=await response.json();seconds=Math.min(86400,Math.max(1,Number(body.retry_after)||60));}catch{}return {state:'retry' as const,retrySeconds:seconds,rateLimited:true as const};}
   if(!response.ok)return {state:response.status>=500?'retry' as const:'uncertain' as const,retrySeconds:300};
   const data=await response.json().catch(()=>null);if(!data?.id)return {state:'uncertain' as const};
   return {state:'sent' as const,messageId:String(data.id)};

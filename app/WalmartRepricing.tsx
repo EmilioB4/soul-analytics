@@ -4,6 +4,8 @@ import {supabase} from './supabase';
 import {validateRepricingRule,recommendWalmartPrice,PRICING_INSIGHTS_SOURCE,type RepricingRule,type PricingInsight,type RepricingDecision,type RepricingStock} from '../lib/walmart-repricing';
 import styles from './WalmartRepricing.module.css';
 import {inventorySetImage} from '../lib/inventory-product-images';
+import WalmartRepricingAlerts from './WalmartRepricingAlerts';
+import {walmartProductLabel} from '../lib/walmart-product-label';
 import WalmartRepricingCosts from './WalmartRepricingCosts';
 import WalmartRepricingAutomation from './WalmartRepricingAutomation';
 type Item={sku:string;name:string;available:number;condition:string;rule:RepricingRule|null;version:string|null;insight:PricingInsight|null;seed:{cogs:number|null;profile:Record<string,number>|null};decision:RepricingDecision;stock:RepricingStock};
@@ -19,11 +21,7 @@ function seed(item:Item):Record<Field,string>{
  // Base fulfillment is deliberately unfilled: older saved estimates may include the under-$10 surcharge.
  return Object.fromEntries(fields.map(([key])=>[key,item.rule?String(item.rule[key]):values[key]==null?'':String(values[key])])) as Record<Field,string>;
 }
-function productTitle(item:Item){
- const name=item.name.split(/\s[-–]\s/)[0].replace(/,?\s+(?:Building Toy|Buildable|Toy Set|for Kids|for Boys|Ages \d).*$/i,'').trim();
- const set=/\blego\b/i.test(item.name)?item.name.match(/\b\d{5,6}\b/g)?.at(-1):null;
- return name+(set&&!name.includes(set)?' · '+set:'');
-}
+const productTitle=walmartProductLabel;
 function ProductPhoto({item,url}:{item:Item;url?:string|null}){
  const [failed,setFailed]=useState(false);const src=url||inventorySetImage(item);
  useEffect(()=>setFailed(false),[src]);
@@ -59,6 +57,8 @@ export default function WalmartRepricing(){
  try{
  if(kind==='save'){
  if(!draft||!confirmed)throw Error('Review and confirm the costs before saving.');
+ const missing=fields.find(([key])=>draft[key].trim()===''||!Number.isFinite(Number(draft[key])));
+ if(missing){const input=document.getElementById('repricing-'+missing[0]);input?.focus();input?.scrollIntoView({behavior:'smooth',block:'center'});throw Error('Add '+missing[1]+'. Use the fee calculators for WFS delivery, storage and inbound shipping. Enter 0 only when you have no cost.');}
  const values={...Object.fromEntries(fields.map(([key])=>[key,draft[key].trim()===''?null:Number(draft[key])])),...plan,undercut:0};
  validateRepricingRule(values,new Date().toISOString());
  await request({action:'save',sku:active.sku,data:values,version:active.version,costsConfirmed:true});setDirty(false);setNotice('Rules saved. Live Walmart prices are unchanged.');
@@ -68,7 +68,10 @@ export default function WalmartRepricing(){
  }
  useEffect(()=>{if(watch==='off'||busy||dirty||!selected)return;const timer=setInterval(()=>{if(document.visibilityState!=='visible')return;if(automaticActive){void load();return;}const configured=(data?.items||[]).filter(i=>i.rule);const next=watch==='catalog'&&configured.length?configured[watchCursor.current++%configured.length].sku:selected;void action('refresh',next);},45000);return()=>clearInterval(timer);},[watch,busy,dirty,selected,data,automaticActive,load]);
  const shown=(data?.items||[]).filter(i=>(i.name+' '+i.sku).toLowerCase().includes(search.trim().toLowerCase()));
- const field=([key,label]:[Field,string])=><label key={key}>{label}<input aria-label={label} type="number" min="0" step={key.endsWith('Pct')||key==='minMargin'?'any':'.01'} value={draft?.[key]??''} onChange={e=>{if(draft)setDraft({...draft,[key]:e.target.value});setDirty(true);setConfirmed(false);}} required/></label>;
+ const costHelp:Partial<Record<Field,string>>={fulfillment:'Walmart’s fee to pack and deliver one unit to the buyer. Use Calculate WFS fees.',storage:'Estimated storage for your planned holding time. Use Calculate WFS fees.',inbound:'Your shipping bill to the warehouse divided by units sent. Use Split shipment shipping.',other:'Only extra expenses not already included. Choose No other costs if there are none.'};
+ const friendly:Partial<Record<Field,string>>={fulfillment:'WFS delivery fee / unit ($)',storage:'Estimated storage / unit ($)',inbound:'Shipping to warehouse / unit ($)',other:'Other extra costs / unit ($)'};
+ const openCalculator=(id:string)=>{const section=document.getElementById(id) as HTMLDetailsElement|null;if(section){section.open=true;section.scrollIntoView({behavior:'smooth',block:'start'});}};
+ const field=([key,label]:[Field,string])=><label key={key}>{friendly[key]||label}<input id={'repricing-'+key} aria-label={label} aria-describedby={costHelp[key]?'repricing-help-'+key:undefined} type="number" min="0" step={key.endsWith('Pct')||key==='minMargin'?'any':'.01'} placeholder={costHelp[key]?'Not calculated yet':undefined} value={draft?.[key]??''} onChange={e=>{if(draft)setDraft({...draft,[key]:e.target.value});setDirty(true);setConfirmed(false);}}/>{costHelp[key]&&<small id={'repricing-help-'+key} className={styles.fieldHelp}>{costHelp[key]}</small>}{(key==='fulfillment'||key==='storage')&&<button type="button" className={styles.helpButton} onClick={()=>openCalculator('wfs-fee-measurements')}>Calculate WFS fees ↗</button>}{key==='inbound'&&<button type="button" className={styles.helpButton} onClick={()=>openCalculator('wfs-inbound-costs')}>Split shipment shipping ↗</button>}{key==='other'&&<button type="button" className={styles.helpButton} onClick={()=>fillCosts({other:'0'},false)}>No other costs</button>}</label>;
  const draftRef=useRef(draft);draftRef.current=draft;
  const fillCosts=useCallback((patch:Partial<Record<Field,string>>,onlyMissing:boolean)=>{
  const old=draftRef.current;if(!old)return;const next={...old};let changed=false;for(const [key,value] of Object.entries(patch))if(value!==undefined&&value!==old[key as Field]&&(!onlyMissing||old[key as Field].trim()==='')){next[key as Field]=value;changed=true;}if(changed){draftRef.current=next;setDraft(next);setConfirmed(false);if(!onlyMissing)setDirty(true);}
@@ -92,8 +95,9 @@ export default function WalmartRepricing(){
  <p className={styles.note}>Pricing checks are limited to one per 32 seconds across your account. Benchmarks expire after 15 minutes. Walmart’s Buy Box is a benchmark, not an offer-by-offer competitor feed or a guarantee of sales.</p>
  </section>
  {draft&&<WalmartRepricingCosts key={item.sku} sku={item.sku} current={item.insight?.current??null} values={draft} onFill={fillCosts}/>}
+ <WalmartRepricingAlerts/>
  <WalmartRepricingAutomation sku={item.sku} version={item.version} dirty={dirty} onActiveChange={setAutomaticActive}/>
- <details className={styles.card} open={!item.rule}><summary>Costs, strategy &amp; limits</summary><form onSubmit={e=>{e.preventDefault();void action('save');}}><h2>Costs & fee estimates</h2><p className={styles.note}>Saved SKU COGS and available SKU fee estimates are prefilled. When no prep cost is saved, prep starts at your $0.45/unit Walmart-prep estimate. Change it if you prep items yourself or your actual charge differs. The minimum referral fee defaults to $0 because Walmart’s published schedule lists percentage fees without a dollar minimum. Saved overrides are preserved. Base WFS fulfillment must exclude the $1 surcharge below $10; SOUL adds it when needed. Referral fees use the greater of the percentage or your category minimum.</p><div className={styles.fields}>{costFields.map(field)}</div>
+ <details className={styles.card} open={!item.rule}><summary>Costs, strategy &amp; limits</summary><form noValidate onSubmit={e=>{e.preventDefault();void action('save');}}><h2>Review your costs</h2><p className={styles.note}>Your saved purchase cost and available fees are filled in. Use the calculation buttons for delivery, storage and warehouse shipping. Leave missing costs blank until calculated; choose $0 only when there is no cost.</p><div className={styles.fields}>{costFields.filter(([key])=>!['referralPct','referralMin','bufferPct'].includes(key)).map(field)}</div><details className={styles.measurements}><summary>Referral rate &amp; safety cushion</summary><p className={styles.note}>The minimum referral fee starts at $0. Prep starts at your editable $0.45/unit estimate when no cost is saved. The cushion reserves extra profit for unexpected fees; it is not a Walmart charge. Saved overrides are kept.</p><div className={styles.fields}>{costFields.filter(([key])=>['referralPct','referralMin','bufferPct'].includes(key)).map(field)}</div></details>
  <h2 className={styles.subheading}>Strategy</h2><div className={styles.fields}><label>Pricing preference<select aria-label="Pricing preference" value={plan.strategy} onChange={e=>{setPlan({...plan,strategy:e.target.value as RepricingRule['strategy']});setDirty(true);setConfirmed(false);}}><option value="adaptive">Adaptive · balance turnover and ROI</option><option value="compete">Compete within profit limits</option><option value="patient">Patient · preserve ROI</option><option value="event">Hold for an event</option></select></label></div>
  {plan.strategy==='event'&&<><div className={styles.fields}><label>Event / movie / holiday<input required maxLength={140} value={plan.eventLabel} onChange={e=>{setPlan({...plan,eventLabel:e.target.value});setDirty(true);setConfirmed(false);}}/></label><label>Hold from<input required type="date" value={plan.eventStart} onChange={e=>{setPlan({...plan,eventStart:e.target.value});setDirty(true);setConfirmed(false);}}/></label><label>Hold through<input required type="date" value={plan.eventEnd} onChange={e=>{setPlan({...plan,eventEnd:e.target.value});setDirty(true);setConfirmed(false);}}/></label></div><button type="button" className="outlineBtn" onClick={()=>{const year=new Intl.DateTimeFormat('en-US',{timeZone:'America/New_York',year:'numeric'}).format(new Date());setPlan({strategy:'event',eventStart:year+'-10-01',eventEnd:year+'-12-31',eventLabel:'Q4 holiday demand scenario'});setDirty(true);setConfirmed(false);}}>Use this year’s Q4 window</button></>}
  <p className={styles.note}>Adaptive mode can hold a premium when your own supply is at most 14 days, at least 10 units were imported in the last 30 days, no aging stock is reported, and the Buy Box rose at least 1% across observations 30 minutes apart. Otherwise it uses competitive rules. This does not infer competitor stock or future demand. Patient and active event strategies can preserve or suggest a premium up to your chosen percentage above the Buy Box. An event date is context, not verified future demand or a prediction that competitors will sell out. Aging stock or over 60 reported days of supply pauses this strategy. Outside the event window, normal competitive rules apply.</p>
