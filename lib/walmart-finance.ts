@@ -70,3 +70,14 @@ export function allocateWalmartFees(sales:WalmartSale[],fees:WalmartFee[],cutoff
  }
  return {selected,byGroup,byOrder,total,unallocated,excludedShared,included};
 }
+
+// Use the same sale-date and fulfillment scope as fee allocation. An unrelated
+// historical transaction must not suppress profit for the current selection.
+export function unclassifiedWalmartTransactions(sales:WalmartSale[],transactions:WalmartTransaction[],start='',fulfillment='All',end='9999-12-31'){
+ const candidates=transactions.filter(row=>row.kind==='unknown'&&Number(row.amount)!==0).map(row=>({row,fee:{order_id:row.order_id,line_id:row.line_id,sku:row.sku,fee_date:row.posted_date,fee_type:row.fee_type,amount:0}}));
+ const included=new Set(allocateWalmartFees(sales,candidates.map(item=>item.fee),start,fulfillment,end).included);
+ return candidates.filter(item=>included.has(item.fee)).map(item=>item.row);
+}
+export function walmartUnitCosts(rows:{sku:string;unit_cogs:unknown}[]){
+ return new Map(rows.filter(row=>(typeof row.unit_cogs==='number'||typeof row.unit_cogs==='string')&&String(row.unit_cogs).trim()!==''&&Number.isFinite(Number(row.unit_cogs))&&Number(row.unit_cogs)>=0).map(row=>[row.sku,Number(row.unit_cogs)]));
+}

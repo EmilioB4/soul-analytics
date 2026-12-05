@@ -1,4 +1,4 @@
-import {allocateWalmartFees,settlementFees,type WalmartSale,type WalmartFee,type WalmartTransaction} from './walmart-finance';
+import {allocateWalmartFees,settlementFees,unclassifiedWalmartTransactions,walmartUnitCosts,type WalmartSale,type WalmartFee,type WalmartTransaction} from './walmart-finance';
 import {feeReserves,type FeeProfile} from './walmart-fee-reserves';
 import {walmartRefundAccounting} from './walmart-refund-accounting';
 import type {WalmartReturn,ReturnRecovery} from './walmart-returns';
@@ -19,8 +19,8 @@ export function calculateDailySummary(input:DailyInput):DailySummary{
  const selected=sales.filter(s=>s.order_date===day),allFees=[...input.fees,...settlementFees(input.settlements)];
  const actual=allocateWalmartFees(sales,allFees,day,'All',day),refunds=walmartRefundAccounting(input.returns,input.settlements,sales,input.recoveries,day,day);
  const shipping=input.settlements.filter(t=>t.kind==='sale'&&/shipping/i.test(t.fee_type)&&t.posted_date===day).reduce((n,t)=>n+Number(t.amount),0);
- const revenue=round(selected.reduce((n,s)=>n+s.revenue,0)-refunds.total+shipping),costs=new Map(input.costs.map(c=>[c.sku,Number(c.unit_cogs)]));
- const missing=selected.some(s=>!costs.has(s.sku)||!Number.isFinite(costs.get(s.sku))||Number(costs.get(s.sku))<0),unknown=input.settlements.some(t=>t.kind==='unknown');
+ const revenue=round(selected.reduce((n,s)=>n+s.revenue,0)-refunds.total+shipping),costs=walmartUnitCosts(input.costs);
+ const missing=selected.some(s=>!costs.has(s.sku)||!Number.isFinite(costs.get(s.sku))||Number(costs.get(s.sku))<0),unknown=unclassifiedWalmartTransactions(sales,input.settlements,day,'All',day).length>0;
  const reserves=feeReserves(selected,actual.included,input.profiles,sales,allFees);
  // Missing recovery records do not make original sold COGS unknown. Keep those
  // costs in the estimate and never invent a returned-inventory credit.

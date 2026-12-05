@@ -28,7 +28,7 @@ export async function runAutoRepricingJob(job:AutoJob){
   const admission=await client.from('profiles').select('user_id').eq('user_id',job.owner_id).maybeSingle();if(admission.error||!admission.data)return await finish('paused','Account access must be reviewed.');
   const token=await walmartAccessToken(job.owner_id,8000);let insight=await getLivePricing(job.sku,token,job.mode);observed=insight;
   if(job.state==='pending'){
-   if(insight.current!=null&&job.pending_price!=null&&cents(insight.current)===cents(Number(job.pending_price)))return await finish('verified','Walmart pricing now reflects the accepted price.',{current:insight.current});
+   if(insight.current!=null&&job.pending_price!=null&&cents(insight.current)===cents(Number(job.pending_price)))return await finish('verified','Walmart pricing now reflects the accepted price.',{current:insight.current,previousPrice:Number(job.expected_price),newPrice:insight.current});
    if(!job.pending_at||Date.now()-Date.parse(job.pending_at)>15*60000)return await finish('uncertain','Walmart has not confirmed the accepted price. Automatic changes are paused; review in Seller Center.');
    return await finish('hold','Waiting for Walmart price propagation; no second update will be sent.');
   }
