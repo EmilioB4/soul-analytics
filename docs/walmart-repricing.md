@@ -50,3 +50,21 @@ Official references:
 - [Dynamic Sandbox](https://developer.walmart.com/us-marketplace/docs/dynamic-sandbox)
 - [Buy Box event fields](https://developer.walmart.com/us-marketplace/docs/buy-box-changed-event)
 - [API request limits](https://developer.walmart.com/us-marketplace/docs/rate-limiting)
+
+## Automatic cost lookup and profit calculator
+
+The repricing calculator reads the selected owner's saved SKU and recent imported settlement history. It fills only blank costs; existing rules, saved allowances, explicit zeros and edited values are preserved. A successful lookup is not a cost confirmation and never enables automatic pricing. Review and save the rule separately.
+
+Fulfillment estimates require an exact SKU, order and line match to WFS sales, with matching charged quantity (or a single-unit sale when quantity is omitted). Only positive fulfillment charges on sales at $10/unit or above are used, avoiding ambiguity around the low-price surcharge. The largest matched per-unit rate in the last 90 days is offered as an estimate, not a guaranteed future quote. Credits, returns, pooled storage charges, partial history and ambiguous quantities are not used. The lookup reads imported data; refresh/import settlement reports through the existing finance workflow to make newer charges available.
+
+Storage needs packaged measurements and holding time. The calculator accepts the official WFS Storage CSV, matches the exact seller SKU, reads Length (in), Width (in), Height (in), Weight (lb), and rejects conflicting rows. Manual packaged measurements are also supported. Applying calculated fees intentionally replaces the fulfillment/storage draft values; saving preserves the resulting allowances in the existing rule. The source CSV is parsed locally and is not uploaded or retained. No new database migration is required.
+
+Estimates use the existing published WFS fulfillment schedule and include dimensional weight, oversize, apparel and hazmat adjustments. The under-$10 surcharge is excluded from the saved base and added once at the modeled sale price. Storage is projected using 30-day periods, a selected start month and initial inventory age: standard $0.75/cu ft/month, peak +$1.50 after 30 days, $2.25 at 366–450 days and $7.50 after 450 days. These are planning assumptions, not actual billed storage. The initial age is a user scenario and is not inferred from available quantity.
+
+The receipt displays referral, fulfillment, storage, inbound, prep, other costs, product cost and safety reserve separately, with per-unit profit, quantity profit, ROI, margin and break-even sale price. Missing costs suppress complete profit; they never silently become zero. Quantity represents repeated per-unit WFS sales, not a multi-item shipment discount. The safety cushion is a planning reserve rather than an actual Walmart fee. Price/quantity changes affect only this scenario, not listings or historical analytics.
+
+Sources checked December 4, 2026:
+- https://marketplacelearn.walmart.com/guides/Walmart%20Fulfillment%20Services%20(WFS)/WFS%20basics/WFS-fees
+- https://marketplacelearn.walmart.com/guides/Walmart%20Fulfillment%20Services%20(WFS)/WFS%20basics/wfs-reports-storage-report-overview
+
+Walmart's public Items API does not guarantee the fulfillment-center measured package dimensions or a ready per-SKU fulfillment/storage quote. This feature does not invent a fee endpoint or scrape retail dimensions as packaged measurements. Without matched charges, a saved allowance or packaged measurements, the corresponding cost remains missing.
