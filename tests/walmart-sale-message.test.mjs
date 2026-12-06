@@ -7,3 +7,10 @@ test('sale timestamps retain exact placement time and date-only rows do not inve
 test('sale layout escapes product markdown and keeps single-unit pricing compact',()=>{const embed=walmartSaleMessage({...sale,product_name:'Item **bold** | spoiler',quantity:1,revenue:39.99,fulfillment:'SF'},null).embeds[0];assert.equal(embed.fields[0].value,'**$39.99**');assert.equal(embed.fields[2].value,'Seller fulfilled');assert.ok(embed.description.includes('\\*\\*bold\\*\\*'));assert.ok(embed.description.includes('\\| spoiler'));assert.equal(embed.fields[3].inline,false);assert.match(embed.fields[4].value,/seller\.walmart\.com/);});
 
 test('product-name matches never substitute bundled images for a missing Walmart listing image',()=>{const shrek={...sale,sku:'shrekminifigs',product_name:'LEGO Minifigures Shrek Series 6-Pack - Mystery Box Set - 6 Collectible Shrek Toys for Boys & Girls, Ages 6+ - 66815',quantity:1,revenue:37.69};assert.equal(walmartSaleMessage(shrek,'https://example.test').embeds[0].thumbnail,undefined);assert.equal(walmartSaleMessage(sale,'https://example.test').embeds[0].thumbnail,undefined);assert.equal(walmartSaleMessage({...shrek,image:'https://i5.walmartimages.com/asr/actual.png'},'https://example.test').embeds[0].thumbnail.url,'https://i5.walmartimages.com/asr/actual.png');});
+test('product name hyperlinks only to an exact Walmart item page and keeps Markdown escaped',()=>{
+ const payload=walmartSaleMessage({...sale,product_name:'LEGO [Shrek] (66815)',product_url:'https://www.walmart.com/ip/123456789'},null);
+ assert.ok(payload.embeds[0].description.startsWith('**[LEGO \\[Shrek\\] \\(66815\\)](https://www.walmart.com/ip/123456789)**'));
+ for(const product_url of ['https://evil.test/ip/123','https://www.walmart.com.evil.test/ip/123','https://www.walmart.com/ip/123) @everyone','javascript:alert(1)',null]){
+  assert.ok(walmartSaleMessage({...sale,product_url},null).embeds[0].description.startsWith('**LEGO Skyline 76917**'));
+ }
+});

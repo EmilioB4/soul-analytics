@@ -44,3 +44,13 @@ test('inventory image lookups reject a different set number even when the seller
  assert.equal((await resolve(sale,'71813')).image,null);assert.equal((await resolve(sale,'75394')).image,image);
  const wrong=setup({listing:{ItemResponse:[{sku:sale.sku,productName:'LEGO 1753940',primaryImageUrl:image}]}});assert.equal((await wrong.saleImageResolver('owner',Date.now()+10000)(sale,'75394')).image,null);
 });
+test('verified exact-SKU item ID is carried into the clickable sale title even without an image',async()=>{
+ const s=setup({listing:{ItemResponse:[{sku:sale.sku,itemId:'123456789',primaryImageUrl:image}]}}),resolve=s.saleImageResolver('owner',Date.now()+10000);
+ const result=await resolve(sale),cached=await resolve(sale);
+ assert.equal(result.product_url,'https://www.walmart.com/ip/123456789');assert.equal(cached.product_url,result.product_url);
+ assert.ok(walmartSaleMessage(result,null).embeds[0].description.includes('[Shrek](https://www.walmart.com/ip/123456789)'));
+ const noPhoto=setup({listing:{ItemResponse:[{sku:sale.sku,itemId:'555'}]}});
+ assert.equal((await noPhoto.saleImageResolver('owner',Date.now()+10000)(sale)).product_url,'https://www.walmart.com/ip/555');
+ const wrong=setup({listing:{ItemResponse:[{sku:'different',itemId:'123456789'}]}});
+ assert.equal((await wrong.saleImageResolver('owner',Date.now()+10000)(sale)).product_url,null);
+});
