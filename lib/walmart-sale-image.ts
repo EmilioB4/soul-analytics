@@ -27,6 +27,7 @@ export function catalogSaleImage(response:unknown,itemId:string){
 export function saleImageResolver(ownerId:string,deadline:number,onIssue:(message:string)=>void=()=>{}){
  let access:Promise<string>|undefined;
  const cache=new Map<string,Promise<string|null>>();
+ const productUrls=new Map<string,string>();
  const remaining=()=>Math.max(1,Math.min(3000,deadline-Date.now()));
  return async(sale:WalmartSaleEvent,expectedSetNumber?:string):Promise<WalmartSaleEvent>=>{
   const orderImage=sale.image_source==='order_primary'?saleImage(sale.image):null;
@@ -40,6 +41,7 @@ export function saleImageResolver(ownerId:string,deadline:number,onIssue:(messag
     const item=listingItem(response,sale.sku);if(!item){onIssue('Product image lookup returned no matching SKU.');return null;}
     if(expectedSetNumber){const title=String(item.productName??item.itemName??item.name??'');if(!/^\d{5,6}$/.test(expectedSetNumber)||!new RegExp('(^|\\D)'+expectedSetNumber+'(?!\\d)').test(title)){onIssue('Listing set number could not be verified.');return null;}}
     const itemId=String(item.itemId??'');
+    if(/^\d{1,30}$/.test(itemId))productUrls.set(key,`https://www.walmart.com/ip/${itemId}`);
     if(/^\d+$/.test(itemId)&&Date.now()<deadline){const hero=await fetchWalmartPrimaryImage(itemId,remaining());if(hero)return hero;}
     const direct=listingSaleImage(response,sale.sku);if(direct)return direct;
     if(Date.now()>=deadline){onIssue('Product image lookup exceeded its time budget.');return null;}
@@ -53,6 +55,7 @@ export function saleImageResolver(ownerId:string,deadline:number,onIssue:(messag
     const matched=itemId?matches.find(row=>String(row.itemId??'')===itemId):matches.length===1?matches[0]:null;
     if(!matched){onIssue('Walmart catalog returned no unique matching product.');return null;}
     const resolvedId=String(matched.itemId??'');
+    if(/^\d{1,30}$/.test(resolvedId))productUrls.set(key,`https://www.walmart.com/ip/${resolvedId}`);
     if(resolvedId!==itemId&&/^\d+$/.test(resolvedId)&&Date.now()<deadline){const hero=await fetchWalmartPrimaryImage(resolvedId,remaining());if(hero)return hero;}
     const image=itemImage(matched);
     if(!image)onIssue('Walmart returned no verified primary product image.');
@@ -63,6 +66,6 @@ export function saleImageResolver(ownerId:string,deadline:number,onIssue:(messag
     return null;
    }
   })());
-  const image=await cache.get(key);return {...sale,image:image??orderImage};
+  const image=await cache.get(key);return {...sale,image:image??orderImage,product_url:productUrls.get(key)??null};
  };
 }
