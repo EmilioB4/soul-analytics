@@ -55,13 +55,13 @@ function NavIcon({id}:{id:Tab}){
  case 'combined':return <svg {...common}><rect x="3" y="3" width="7" height="7" rx="1.4"/><rect x="14" y="3" width="7" height="7" rx="1.4"/><rect x="3" y="14" width="7" height="7" rx="1.4"/><rect x="14" y="14" width="7" height="7" rx="1.4"/></svg>;
  case 'overview':return <svg {...common}><path d="M3 3v18h18"/><path d="m7 16 4-5 3 3 6-8"/></svg>;
  case 'orders':return <svg {...common}><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8h8M8 12h8M8 16h5"/></svg>;
- case 'wfs-shipments':
- case 'wfs':
+ case 'wfs-shipments':return <svg {...common}><path d="M3 6h11v12H3zM14 10h4l3 4v4h-7"/><circle cx="7" cy="19" r="2"/><circle cx="18" cy="19" r="2"/></svg>;
+ case 'wfs':return <svg {...common}><path d="m3 9 9-6 9 6v12H3V9ZM8 21V11h8v10M8 15h8"/></svg>;
  case 'inventory':
  case 'products':return <svg {...common}><path d="m12 2 9 5-9 5-9-5 9-5Z"/><path d="M3 7v10l9 5 9-5V7M12 12v10"/></svg>;
+ case 'walmart-repricing':return <svg {...common}><path d="M3 18 9 12l4 3 8-11M15 4h6v6M3 22h18"/></svg>;
  case 'tiktok-calculator':
  case 'ebay-calculator':
- case 'walmart-repricing':
  case 'wfs-calculator':
  case 'finance':return <svg {...common}><rect x="3" y="3" width="18" height="18" rx="3"/><path d="M12 6v12M15 9.5c-.7-.7-1.7-1-3-1-1.7 0-3 1-3 2.4 0 3.3 6 1.5 6 4.3 0 1.4-1.3 2.4-3 2.4-1.3 0-2.3-.3-3-1"/></svg>;
  case 'payouts':return <svg {...common}><rect x="3" y="6" width="18" height="15" rx="2"/><path d="M3 10h18M7 3h10"/><path d="m10 16 2 2 4-4"/></svg>;
@@ -105,7 +105,9 @@ export default function Home(){
  const [newAccount,setNewAccount]=useState(false);
  const [loading,setLoading]=useState(true),[message,setMessage]=useState(''),[authorized,setAuthorized]=useState(false);
  const [ebayNotice,setEbayNotice]=useState<AuthMessage|null>(null);
- const [tab,setTab]=useState<Tab>('combined'),[period,setPeriod]=useState<Period>('week');
+ const [tab,setActiveTab]=useState<Tab>('combined'),[period,setPeriod]=useState<Period>('week');
+ const setTab=useCallback((next:Tab)=>{setActiveTab(next);if(window.location.hash!==`#${next}`)window.history.pushState(null,'',`#${next}`);},[]);
+ useEffect(()=>{const readPage=()=>{const id=window.location.hash.slice(1);setActiveTab(nav.some(n=>n.id===id)?id as Tab:'combined');};readPage();window.addEventListener('hashchange',readPage);window.addEventListener('popstate',readPage);return()=>{window.removeEventListener('hashchange',readPage);window.removeEventListener('popstate',readPage);};},[]);
  const [shareOpen,setShareOpen]=useState(false);
  const [theme,setTheme]=useState<'dark'|'light'>('dark');
  useEffect(()=>{try{const saved=window.localStorage.getItem('soul-theme');if(saved==='light')setTheme('light');}catch{}},[]);
