@@ -20,7 +20,7 @@ export async function downloadWfsShipments(read:(path:string)=>Promise<unknown>,
  const start=Date.now(),rows=new Map<string,WfsShipment>(),limit=50;let expected:number|null=null;
  for(let offset=0;offset<5000;offset+=limit){
   if(Date.now()-start>budgetMs)throw Error('Shipment lookup timed out before all pages arrived; saved shipments were kept.');
-  const json=await read('/v3/fulfillment/inbound-shipments?'+new URLSearchParams({offset:String(offset),limit:String(limit),fromCreateDate:since}));
+  const json=await read('/v3/fulfillment/inbound-shipments?'+new URLSearchParams({offset:String(offset),limit:String(limit),fromCreateDate:since,toCreateDate:new Date().toISOString()}));
   if(!json||typeof json!=='object'||Array.isArray(json))throw Error('Walmart returned an invalid shipment response.');const data=json as {payload?:unknown;headers?:{totalCount?:unknown}};
   if(!Array.isArray(data.payload))throw Error('Walmart shipment payload is missing; no status changes were recorded.');
   if(data.headers?.totalCount!==undefined){const total=Number(data.headers.totalCount);if(!Number.isSafeInteger(total)||total<0)throw Error('Walmart returned an invalid shipment count.');if(expected!==null&&expected!==total)throw Error('Shipment list changed during pagination. Retry the check.');expected=total;}
@@ -36,4 +36,26 @@ export function shipmentAlertMessage(shipment:WfsShipment,milestone:ShipmentMile
  const title=milestone==='created'?'WFS shipment created':milestone==='arrived'?'WFS shipment arrived':'WFS receiving detected';
  const safe=(v:string)=>v.replace(/[@`*_~|<>]/g,'').slice(0,900)||'Not reported';
  return {username:'WFS shipment alert',avatar_url:logo,allowed_mentions:{parse:[]},embeds:[{title,color:milestone==='created'?0xa68ce9:milestone==='arrived'?0x42c9cf:0x48d5a8,description:milestone==='checked_in'?'Walmart reports receiving activity. This confirms receipt/receiving, not a separate dock check-in timestamp.':milestone==='arrived'?'Walmart reports delivery to the fulfillment center.':'A new inbound shipment was detected after tracking began.',fields:[{name:'Shipment',value:safe(shipment.id),inline:true},{name:'Warehouse',value:safe(shipment.warehouse),inline:true},{name:'Reported status',value:safe(shipmentStatusLabel(shipment.status)),inline:true},{name:'Units received / expected',value:`${shipment.received??'—'} / ${shipment.units??'—'}`,inline:true},{name:'Inbound order',value:safe(shipment.inboundOrderId),inline:true},...(shipment.tracking.length?[{name:'Tracking',value:safe(shipment.tracking.join(', '))}]:[]),{name:'Manage shipment',value:`[Walmart Seller Center](https://seller.walmart.com/)${siteUrl?' · [SOUL dashboard]('+siteUrl+')':''}`}],footer:{text:'SOUL · Walmart-reported shipment milestone',icon_url:logo},timestamp:new Date().toISOString()}]};
+}
+
+export type WfsShipmentItem={sku:string;gtin:string;name:string;units:number|null;received:number|null;damaged:number|null;image?:string|null};
+export async function downloadWfsShipmentItems(read:(path:string)=>Promise<unknown>,shipmentId:string){
+ const rows:WfsShipmentItem[]=[],seen=new Set<string>();let total:number|null=null;
+ for(let offset=0;offset<5000;offset+=50){
+  const data=await read('/v3/fulfillment/inbound-shipment-items?'+new URLSearchParams({shipmentId,offset:String(offset),limit:'50'})) as {payload?:Record<string,unknown>[];headers?:{totalCount?:unknown}};
+  if(!data||!Array.isArray(data.payload))throw Error('Shipment items were not returned by Walmart.');
+  if(data.headers?.totalCount!==undefined){const n=count(data.headers.totalCount);if(n===null||total!==null&&total!==n)throw Error('Shipment item count changed. Retry loading.');total=n;}
+  for(const item of data.payload){
+   if(item.shipmentId!==shipmentId||!text(item.sku))throw Error('Walmart returned an item without a matching shipment and SKU.');
+   const key=JSON.stringify([item.sku,item.gtin]);if(seen.has(key))throw Error('Shipment item pages overlapped. Retry loading.');seen.add(key);
+   rows.push({sku:text(item.sku),gtin:text(item.gtin),name:text(item.itemDesc,400)||text(item.sku),units:count(item.itemQty),received:count(item.receivedQty),damaged:count(item.damagedQty)});
+  }
+  if(total!==null&&rows.length>=total){if(rows.length!==total)throw Error('Shipment item count does not match.');return rows;}
+  if(data.payload.length<50){if(total!==null&&rows.length!==total)throw Error('Shipment items are incomplete.');return rows;}
+ }
+ throw Error('Shipment item list exceeded the supported limit.');
+}
+export function sortWfsShipments<T extends {data:WfsShipment}>(rows:T[]):T[]{
+ const closed=(s:string)=>/CANCEL|CLOSED|FAILED|RECEIVED|COMPLETED/.test(s);
+ return [...rows].sort((a,b)=>Number(closed(a.data.status))-Number(closed(b.data.status))||(b.data.createdAt||'').localeCompare(a.data.createdAt||'')||b.data.id.localeCompare(a.data.id));
 }
