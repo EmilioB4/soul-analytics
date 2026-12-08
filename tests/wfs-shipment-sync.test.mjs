@@ -12,3 +12,10 @@ function setup({overlap=false,sourceFail=false,recordFail=false,backlog=false,de
 test('shipment sync records owner-bound snapshot before sending only to that owner and confirms exact event lease',async()=>{const s=setup(),r=await s.run();assert.equal(r.checked,1);assert.equal(r.sent,1);assert.equal(s.reads[0].token,'friend-token');assert.equal(s.reads[0].service,'WFS shipments');assert.equal(s.sends[0].url,'friend-webhook');assert.ok(s.calls.some(c=>c.name==='record_wfs_shipment_snapshot'));const sent=s.updates.find(u=>u.value.state==='sent');assert.ok(sent.filters.some(([k,v])=>k==='shipment_id'&&v==='S1'));assert.ok(sent.filters.some(([k,v])=>k==='delivery_token'&&v==='lease'));assert.ok(s.updates.some(u=>u.value.lock_token===null));});
 test('overlap, failed snapshot save and changed settings never send a new alert',async()=>{for(const options of [{overlap:true},{recordFail:true},{changed:true},{sourceFail:true}]){const s=setup(options);await s.run();assert.equal(s.sends.length,0);if(options.overlap)assert.equal(s.reads.length,0);}});
 test('existing outbox drains during Walmart failures and respects rate-limit/uncertain outcomes',async()=>{const backlog=setup({sourceFail:true,backlog:true});assert.equal((await backlog.run()).sent,1);for(const [delivery,state] of [['retry','pending'],['uncertain','uncertain']]){const s=setup({delivery});await s.run();assert.ok(s.updates.some(u=>u.value.state===state));assert.equal(s.sends.length,1);}const max=setup({delivery:'retry',attempts:5});await max.run();assert.ok(max.updates.some(u=>u.value.state==='uncertain'));});
+test('pending or failing Discord deliveries never starve fresh shipment discovery',async()=>{
+ for(const options of [{backlog:true},{backlog:true,delivery:'retry'},{backlog:true,changed:true}]){
+  const s=setup(options),result=await s.run();assert.equal(result.checked,1);assert.ok(s.reads.length>0);
+  const snapshot=s.calls.findIndex(c=>c.name==='record_wfs_shipment_snapshot'),delivery=s.calls.findIndex(c=>c.name==='claim_wfs_shipment_delivery');
+  assert.ok(snapshot>=0);if(delivery>=0)assert.ok(snapshot<delivery);
+ }
+});

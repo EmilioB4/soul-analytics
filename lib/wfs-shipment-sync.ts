@@ -38,8 +38,9 @@ export async function syncWfsShipments(ownerId:string,manual=false){
   if(state==='sent')sent++;else{errors.push(retry?'Discord delivery was rate-limited or temporarily failed; retry queued.':'Discord delivery is uncertain or rejected; inspect the channel and webhook. This event will not be automatically resent.');break;}
  }}catch(e){errors.push(e instanceof Error?e.message:'Shipment notification processing failed.');}
  };
+ // Discovery must not wait behind notification backlog or a broken webhook.
+ await refresh();
  await deliver();
- if(processed===0&&!errors.length){await refresh();await deliver();}
  const release=await client.from('wfs_shipment_settings').update({last_error:errors.length?[...new Set(errors)].join(' ').slice(0,1000):null,lock_token:null,locked_until:null}).eq('owner_id',ownerId).eq('lock_token',lease);
  if(release.error)throw Error('Could not finish the shipment check. Inspect shipment status before retrying.');
  return {checked,sent,...(errors.length?{errors:[...new Set(errors)]}:{})};

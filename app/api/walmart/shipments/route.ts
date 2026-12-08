@@ -11,7 +11,7 @@ export async function GET(req:NextRequest){try{
  const user=await owner(req.headers.get('authorization'));if(!user)return NextResponse.json({error:'Unauthorized'},{status:401});const client=db();
  const [settings,shipments,history,health]=await Promise.all([
   client.from('wfs_shipment_settings').select('enabled,alerts_enabled,enabled_at,initialized_at,last_attempt_at,last_success_at,last_error,webhook_encrypted').eq('owner_id',user.id).maybeSingle(),
-  client.from('wfs_shipments').select('shipment_id,data,milestones,last_seen_at').eq('owner_id',user.id).order('last_seen_at',{ascending:false}).order('shipment_id').limit(200),
+  client.from('wfs_shipments').select('shipment_id,data,milestones,last_seen_at').eq('owner_id',user.id).order('data->>createdAt',{ascending:false,nullsFirst:false}).order('last_seen_at',{ascending:false}).order('shipment_id').limit(200),
   client.from('wfs_shipment_events').select('shipment_id,milestone,state,attempts,updated_at').eq('owner_id',user.id).neq('state','baseline').order('updated_at',{ascending:false}).limit(20),client.rpc('wfs_shipment_schedule_status')]);
  if(settings.error||shipments.error||history.error)return NextResponse.json({error:setup,setupRequired:true},{status:503});
  const {webhook_encrypted:secret,...safe}=settings.data||{};let webhookDisplay='';if(secret)try{webhookDisplay=maskedDiscordWebhook(decrypt(secret));}catch{webhookDisplay='Saved webhook · token hidden';}
