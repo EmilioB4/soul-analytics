@@ -2,11 +2,36 @@ import {lineKey,type SaleLine,type SaleOrder,type Allocation} from './fifo';
 export type TikTokFinance={shop_id:string;order_id:string;currency:string;revenue_amount:number|null;fee_and_tax_amount:number|null;shipping_cost_amount:number|null;settlement_amount:number|null};
 const cents=(n:number)=>Math.round(n*100),round=(n:number)=>Math.round((n+Number.EPSILON)*100)/100;
 const valid=(v:unknown):v is number=>(typeof v==='number'||typeof v==='string'&&v.trim()!=='')&&Number.isFinite(Number(v));
+const fields=['revenue_amount','fee_and_tax_amount','shipping_cost_amount','settlement_amount'] as const;
+// Empty TikTok statement responses (and legacy imports of them) contain four numeric
+// zeroes. These are not evidence that a paid order lost its entire product cost.
+export function usableTikTokFinance(data:Record<string,unknown>){
+ return data.currency==='USD'&&fields.every(k=>valid(data[k]))&&fields.some(k=>Number(data[k])!==0);
+}
 export function parseTikTokStatement(data:Record<string,unknown>){
+ if(data.next_page_token||data.nextPageToken)throw Error('TikTok returned incomplete order statement pagination; previous finance was kept.');
+ const skuRows=data.sku_transactions;
+ if(data.total_count!=null&&(!valid(data.total_count)||!Number.isSafeInteger(Number(data.total_count))||Number(data.total_count)<0))throw Error('TikTok returned an invalid statement transaction count.');
+ if(Number(data.total_count)===0&&data.total_count!=null)return null;
+ if(Array.isArray(skuRows)&&skuRows.length===0)return null;
+ if(Array.isArray(skuRows)&&skuRows.length){
+  if(data.currency!=='USD')throw Error('TikTok order statement must report USD currency.');
+  if(data.total_count!=null&&Number(data.total_count)!==skuRows.length)throw Error('TikTok returned incomplete SKU statement transactions; previous finance was kept.');
+  const sums={revenue_amount:0,fee_and_tax_amount:0,shipping_cost_amount:0,settlement_amount:0};
+  for(const row of skuRows){
+   if(!row||typeof row!=='object'||row.currency!=null&&row.currency!=='USD'||['revenue_amount','fee_tax_amount','shipping_cost_amount','settlement_amount'].some(k=>!valid(row[k])))throw Error('TikTok SKU statement is missing recorded financial amounts.');
+   sums.revenue_amount+=cents(Number(row.revenue_amount));sums.fee_and_tax_amount+=cents(Number(row.fee_tax_amount));sums.shipping_cost_amount+=cents(Number(row.shipping_cost_amount));sums.settlement_amount+=cents(Number(row.settlement_amount));
+  }
+  const amounts={currency:'USD',revenue_amount:sums.revenue_amount/100,fee_and_tax_amount:sums.fee_and_tax_amount/100,shipping_cost_amount:sums.shipping_cost_amount/100,settlement_amount:sums.settlement_amount/100};
+  // Read actual SKU transactions when top-level amounts are absent/empty placeholders.
+  // Never silently choose between two conflicting nonzero sources.
+  if(usableTikTokFinance(data)&&fields.some(k=>cents(Number(data[k]))!==sums[k]))throw Error('TikTok order totals do not match its SKU statements; previous finance was kept.');
+  return usableTikTokFinance(amounts)?amounts:null;
+ }
  if(data.settlement_amount==null||data.settlement_amount==='')return null;
  if(data.currency!=='USD')throw Error('TikTok order statement must report USD currency.');
- if(['revenue_amount','fee_and_tax_amount','shipping_cost_amount','settlement_amount'].some(k=>!valid(data[k])))throw Error('TikTok order statement is missing its revenue, fees, shipping or settlement amount.');
- if(data.next_page_token||data.nextPageToken)throw Error('TikTok returned incomplete order statement pagination; previous finance was kept.');
+ if(fields.some(k=>!valid(data[k])))throw Error('TikTok order statement is missing its revenue, fees, shipping or settlement amount.');
+ if(!usableTikTokFinance(data))return null;
  return {currency:'USD',revenue_amount:Number(data.revenue_amount),fee_and_tax_amount:Number(data.fee_and_tax_amount),shipping_cost_amount:Number(data.shipping_cost_amount),settlement_amount:Number(data.settlement_amount)};
 }
 function split(total:number,weights:number[]){let left=total,remaining=weights.reduce((n,w)=>n+w,0);return weights.map((w,i)=>{const n=i===weights.length-1?left:Math.round(left*w/remaining);left-=n;remaining-=w;return n;});}
@@ -19,7 +44,7 @@ export function actualTikTokFinance(lines:SaleLine[],orders:SaleOrder[],finances
  for(const [key,source] of groups){
   const rows=[...source].sort((a,b)=>a.line_id.localeCompare(b.line_id)),f=financial.get(key);
   const priced=rows.every(l=>l.currency==='USD'&&valid(l.unit_sale_price)&&Number.isSafeInteger(Number(l.quantity))&&Number(l.quantity)>0);
-  const complete=!!f&&f.currency==='USD'&&[f.revenue_amount,f.fee_and_tax_amount,f.shipping_cost_amount,f.settlement_amount].every(valid);
+  const complete=!!f&&usableTikTokFinance(f);
   const sales=rows.map(l=>priced?cents(Number(l.unit_sale_price)*Number(l.quantity)):0),weights=sales.some(v=>v>0)?sales:rows.map(l=>Number(l.quantity));
   if(!complete)pendingOrders++;
   const fees=complete&&priced?split(-cents(Number(f!.fee_and_tax_amount)),weights):[],shipping=complete&&priced?split(-cents(Number(f!.shipping_cost_amount)),weights):[],net=complete&&priced?split(cents(Number(f!.settlement_amount)),weights):[],basis=complete&&priced?split(cents(Number(f!.revenue_amount)),weights):[];
