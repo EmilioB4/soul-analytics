@@ -1,0 +1,25 @@
+name: TikTok actual order fees
+on:
+  pull_request:
+    paths:
+      - 'lib/tiktok-actual-finance.ts'
+      - 'lib/fifo.ts'
+      - 'app/api/analytics/route.ts'
+      - 'app/api/tiktok/**'
+      - 'app/ProductFinance.tsx'
+      - 'app/TikTokFeeSync.tsx'
+      - 'tests/tiktok-actual-finance.test.mjs'
+      - '.github/workflows/tiktok-actual-fees.yml'
+permissions:
+  contents: read
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm install --no-package-lock
+      - run: node --experimental-strip-types --test tests/tiktok-actual-finance.test.mjs tests/combined-analytics.test.mjs tests/profit-ratios.test.mjs
+      - run: npm run build

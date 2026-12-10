@@ -2,7 +2,7 @@
 import {useEffect,useMemo,useState} from 'react';
 import type {CSSProperties} from 'react';
 
-type Sale={orderId:string;date:string|null;status:string;quantity:number;unitPrice:number|null;subtotal:number|null;currency:string;allocatedCogs?:number|null;estimatedProfit?:number|null;costMethod?:'FIFO'|'Fixed'|'Missing'};
+type Sale={orderId:string;date:string|null;status:string;quantity:number;unitPrice:number|null;subtotal:number|null;currency:string;allocatedCogs?:number|null;estimatedProfit?:number|null;feeAmount?:number|null;feeBasis?:number|null;costMethod?:'FIFO'|'Fixed'|'Missing'};
 type Product={shopId:string;skuId:string;name:string;variant:string;image:string|null;quantity:number;sales:number|null;unitCost:number|null;currency:string;orders:Sale[]};
 type Props={products:Product[]};
 const money=(amount:number)=>new Intl.NumberFormat('en-US',{style:'currency',currency:'USD'}).format(amount);
@@ -28,8 +28,9 @@ export default function AuctionAnalytics({products}:Props){
  const enteredCost=costOverride===null?derivedCost:costOverride.trim()===''?null:Number(costOverride);
  const validCost=enteredCost!==null&&Number.isFinite(enteredCost)&&enteredCost>=0;
  const validShipping=shipping.trim()!==''&&Number.isFinite(Number(shipping))&&Number(shipping)>=0;
- const breakEven=validCost&&validShipping?(Number(enteredCost)+Number(shipping))/0.94:null;
- const target=validCost&&validShipping?(Number(enteredCost)+Number(shipping))/(0.94-targetMargin/100):null;
+ const feeBasis=complete.reduce((n,o)=>n+(o.feeBasis||0),0),observedFeeRate=feeBasis>0?complete.reduce((n,o)=>n+(o.feeAmount||0),0)/feeBasis:null;
+ const breakEven=validCost&&validShipping&&observedFeeRate!==null&&observedFeeRate>=0&&observedFeeRate<1?(Number(enteredCost)+Number(shipping))/(1-observedFeeRate!):null;
+ const target=validCost&&validShipping&&observedFeeRate!==null&&observedFeeRate>=0&&observedFeeRate+targetMargin/100<1?(Number(enteredCost)+Number(shipping))/(1-observedFeeRate!-targetMargin/100):null;
  const overall=complete.reduce((n,o)=>n+Number(o.estimatedProfit),0);
  const pricedRevenue=complete.reduce((n,o)=>n+Number(o.subtotal),0);
  const averageMargin=complete.length>0&&pricedRevenue>0?overall/pricedRevenue*100:null;
@@ -38,7 +39,7 @@ export default function AuctionAnalytics({products}:Props){
  return <section style={{marginTop:22,minWidth:0,maxWidth:'100%'}}>
  <button type="button" className="outlineBtn" onClick={()=>setOpen(v=>!v)} aria-expanded={open} aria-controls="soul-auction-analytics" style={{width:'100%',display:'flex',justifyContent:'space-between',alignItems:'center',padding:'16px 20px',fontWeight:700}}><span>Sale Price &amp; Auction Analytics <span style={{...styles.secondary,fontSize:12,fontWeight:400,marginLeft:8}}>Compare your selling prices and estimated margins</span></span><span aria-hidden="true">{open?'−':'+'}</span></button>
  {open&&<div id="soul-auction-analytics" style={{...styles.panel,marginTop:12,minWidth:0,maxWidth:'100%',boxSizing:'border-box'}}>
- <div style={{marginBottom:18}}><h3 style={{margin:'0 0 5px'}}>Product performance</h3><p style={{...styles.secondary,margin:0,fontSize:13}}>Uses imported sales, FIFO or saved COGS, and the assumed 6% TikTok fee. Auction versus fixed-price sales cannot yet be distinguished.</p></div>
+ <div style={{marginBottom:18}}><h3 style={{margin:'0 0 5px'}}>Product performance</h3><p style={{...styles.secondary,margin:0,fontSize:13}}>Uses posted order settlements and FIFO or saved COGS. Fees follow the actual charged amounts, including promotions. Auction versus fixed-price sales cannot yet be distinguished.</p></div>
  <div style={{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(min(100%,300px),1fr))',gap:12,marginBottom:16,minWidth:0}}>
   <label style={{display:'grid',gap:6,fontSize:13,fontWeight:600,minWidth:0}}>Search products
    <input value={query} onChange={e=>{setQuery(e.target.value);setSelectorOpen(true)}} placeholder="Search product or SKU" style={{padding:11,width:'100%',minWidth:0,boxSizing:'border-box',borderRadius:9,border:'1px solid var(--border, #43434a)',background:'var(--surface, #171920)',color:'inherit'}}/>
