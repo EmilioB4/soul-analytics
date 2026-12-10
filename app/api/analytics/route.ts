@@ -1,4 +1,4 @@
-import {actualTikTokFinance} from '../../../lib/tiktok-actual-finance';
+import {actualTikTokFinance,usableTikTokFinance} from '../../../lib/tiktok-actual-finance';
 import {allocateFifo,lineKey} from '../../../lib/fifo';
 import {NextRequest,NextResponse} from 'next/server';
 import {db,owner} from '../../../lib/tiktok';
@@ -111,7 +111,7 @@ export async function GET(req:NextRequest){
   topProfitItems=[...actualProducts.values()].map(p=>({...p,profit:round(p.profit)})).sort((a,b)=>b.profit-a.profit).slice(0,3);
   const periodIds=new Set(payable.map(o=>`${o.shop_id}:${o.order_id}`));
   const shippingByOrder=new Map<string,number>();
-  for(const f of finance){
+  for(const f of finance.filter(usableTikTokFinance)){
    const key=`${f.shop_id}:${f.order_id}`;
    if(periodIds.has(key)&&f.currency==='USD'&&f.shipping_cost_amount!=null&&Number.isFinite(Number(f.shipping_cost_amount)))shippingByOrder.set(key,-Number(f.shipping_cost_amount));
   }
@@ -123,9 +123,9 @@ export async function GET(req:NextRequest){
   // Estimated seller disbursement is NOT profit (COGS aren't deducted by TikTok).
   // Settlement totals are attributed to order creation date, not bank payout date.
   const settledByOrder=new Map<string,number>();
-  for(const f of finance){const k=`${f.shop_id}:${f.order_id}`;if(periodIds.has(k)&&f.currency==='USD'&&f.settlement_amount!=null&&Number.isFinite(Number(f.settlement_amount)))settledByOrder.set(k,Number(f.settlement_amount));}
+  for(const f of finance.filter(usableTikTokFinance)){const k=`${f.shop_id}:${f.order_id}`;if(periodIds.has(k)&&f.currency==='USD'&&f.settlement_amount!=null&&Number.isFinite(Number(f.settlement_amount)))settledByOrder.set(k,Number(f.settlement_amount));}
   const settledSubtotal=round([...settledByOrder.values()].reduce((n,x)=>n+x,0));
-  const expectedPayout=settledByOrder.size?settledSubtotal:null;const recordedFeeRows=finance.filter(f=>periodIds.has(`${f.shop_id}:${f.order_id}`)&&f.currency==='USD'&&f.fee_and_tax_amount!=null&&Number.isFinite(Number(f.fee_and_tax_amount)));
+  const expectedPayout=settledByOrder.size?settledSubtotal:null;const recordedFeeRows=finance.filter(usableTikTokFinance).filter(f=>periodIds.has(`${f.shop_id}:${f.order_id}`)&&f.currency==='USD'&&f.fee_and_tax_amount!=null&&Number.isFinite(Number(f.fee_and_tax_amount)));
   const payoutEstimate={expected:expectedPayout,assumedFee:recordedFeeRows.length?round(recordedFeeRows.reduce((n,f)=>n-Number(f.fee_and_tax_amount),0)):null,recordedShipping:round([...shippingByOrder.values()].reduce((n,x)=>n+x,0)),missingShippingOrders:payable.length-shippingByOrder.size,settledOrderAmount:settledByOrder.size?settledSubtotal:null,settledOrderCount:settledByOrder.size,unsettledOrderCount:Math.max(0,payable.length-settledByOrder.size),actualBankPayout:null as number|null,partial:limited||settledByOrder.size<payable.length};
   const shippingTotal=shippingByOrder.size?round([...shippingByOrder.values()].reduce((a,v)=>a+v,0)):null;
   const cancelled=orders.filter(o=>['CANCELLED','CANCELED'].includes(String(o.status).toUpperCase()));
