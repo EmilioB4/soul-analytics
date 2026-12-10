@@ -1,3 +1,4 @@
+import {actualTikTokFinance} from '../../../lib/tiktok-actual-finance';
 import {allocateFifo,lineKey} from '../../../lib/fifo';
 import {NextRequest,NextResponse} from 'next/server';
 import {db,owner} from '../../../lib/tiktok';
@@ -51,6 +52,7 @@ export async function GET(req:NextRequest){
   let unitsSold=0;
   let topProfitItems:{skuId:string;name:string;image:string|null;quantity:number;profit:number}[]=[];
   let estimatedProfit:number|null=null,estimatedFees=0,estimatedCOGS=0,pricedProductSales=0,unpricedSkuCount=0,pricedSkuCount=0,productLineCount=0;
+  const profitLines:any[]=[];let profitAllocations:ReturnType<typeof allocateFifo>['allocations']=new Map();
   const fullyPricedOrderIds=new Set<string>();
   const ordersWithUnpricedLines=new Set<string>();
   if(saleIds.size){
@@ -77,9 +79,8 @@ export async function GET(req:NextRequest){
     if(histError)throw Error('Could not load orders for FIFO allocation');
     fullOrders.push(...(hist||[]));if(!hist||hist.length<1000)break;if(offset===19000)limited=true;
    }
-   const allocation=allocateFifo(lines,fullOrders,lotRows||[],costs).allocations;
+   const allocation=allocateFifo(lines,fullOrders,lotRows||[],costs).allocations;profitLines.push(...lines);profitAllocations=allocation;
    const skuStatus=new Map<string,boolean>();
-   const skuProfits=new Map<string,{skuId:string;name:string;image:string|null;quantity:number;profit:number}>();
    const top=new Map<string,{name:string;image:string|null;skuId:string;quantity:number;sales:number}>();
    for(const line of lines){if(!saleIds.has(`${line.shop_id}:${line.order_id}`))continue;productLineCount++;const key=`${line.shop_id}:${line.sku_id}`;const item=top.get(key)||{name:line.product_name||'Unnamed product',image:line.sku_image||null,skuId:line.sku_id,quantity:0,sales:0};const qty=Number(line.quantity)||0;unitsSold+=qty;item.quantity+=qty;if(line.currency==='USD'&&line.unit_sale_price!=null)item.sales+=qty*Number(line.unit_sale_price);top.set(key,item);
     const allocated=allocation.get(lineKey(line));const cost=allocated?.cost??null;
@@ -87,14 +88,8 @@ export async function GET(req:NextRequest){
     const priced=line.currency==='USD'&&line.unit_sale_price!=null&&Number.isFinite(Number(line.unit_sale_price))&&cost!==null&&Number.isFinite(cost);
     skuStatus.set(key,(skuStatus.get(key)??true)&&priced);
     if(priced)fullyPricedOrderIds.add(orderKey);else ordersWithUnpricedLines.add(orderKey);
-    if(priced){const sales=qty*Number(line.unit_sale_price);pricedProductSales+=sales;estimatedFees+=sales*0.06;estimatedCOGS+=cost!;
-     const previous=skuProfits.get(key)||{skuId:line.sku_id,name:line.product_name||'Unnamed product',image:line.sku_image||null,quantity:0,profit:0};
-     previous.quantity+=qty;previous.profit+=sales*0.94-cost!;skuProfits.set(key,previous);
-    }
    }
-   topProfitItems=[...skuProfits.entries()].filter(([key])=>skuStatus.get(key)===true).map(([,p])=>({...p,profit:round(p.profit)})).sort((a,b)=>b.profit-a.profit).slice(0,3);
    pricedSkuCount=[...skuStatus.values()].filter(Boolean).length;unpricedSkuCount=[...skuStatus.values()].filter(v=>!v).length;
-   estimatedProfit=pricedProductSales>0?round(pricedProductSales-estimatedFees-estimatedCOGS):null;
    topSellers=[...top.values()].sort((a,b)=>b.quantity-a.quantity).slice(0,6).map(x=>({...x,sales:round(x.sales)}));
   }
   // TikTok v202501 settlement shipping is a signed contribution (charges are negative).
@@ -102,13 +97,18 @@ export async function GET(req:NextRequest){
   // Shipping is sourced only from imported settlement records, not buyer checkout shipping.
   const finance:any[]=[];
   for(let offset=0;offset<10000;offset+=1000){
-   const {data,error}=await client.from('tiktok_order_finance').select('shop_id,order_id,currency,shipping_cost_amount,settlement_amount').eq('owner_id',user.id).range(offset,offset+999);
+   const {data,error}=await client.from('tiktok_order_finance').select('shop_id,order_id,currency,revenue_amount,fee_and_tax_amount,shipping_cost_amount,settlement_amount').eq('owner_id',user.id).range(offset,offset+999);
    if(error)throw Error('Unable to read imported finance records');
    if(!data?.length)break;
    finance.push(...data);
    if(data.length<1000)break;
    if(offset===9000)limited=true;
   }
+  const actual=actualTikTokFinance(profitLines,payable,finance,profitAllocations),covered=actual.summary;
+  estimatedProfit=covered.profit;estimatedFees=covered.fees;estimatedCOGS=covered.cogs;pricedProductSales=covered.sales;
+  const actualProducts=new Map<string,{skuId:string;name:string;image:string|null;quantity:number;profit:number}>();
+  for(const line of profitLines){const value=actual.lines.get(lineKey(line));if(value?.profit==null)continue;const key=line.shop_id+':'+line.sku_id,p=actualProducts.get(key)||{skuId:line.sku_id,name:line.product_name||'Unnamed product',image:line.sku_image||null,quantity:0,profit:0};p.quantity+=Number(line.quantity);p.profit+=value.profit;actualProducts.set(key,p);}
+  topProfitItems=[...actualProducts.values()].map(p=>({...p,profit:round(p.profit)})).sort((a,b)=>b.profit-a.profit).slice(0,3);
   const periodIds=new Set(payable.map(o=>`${o.shop_id}:${o.order_id}`));
   const shippingByOrder=new Map<string,number>();
   for(const f of finance){
@@ -119,20 +119,19 @@ export async function GET(req:NextRequest){
   // A missing settlement shipping field is UNKNOWN, not zero.
   const pricedOrderIds=new Set([...fullyPricedOrderIds].filter(k=>!ordersWithUnpricedLines.has(k)));
   const coveredPricedOrderIds=[...pricedOrderIds].filter(k=>shippingByOrder.has(k));
-  const estimatedSellerShipping=round(coveredPricedOrderIds.reduce((sum,k)=>sum+(shippingByOrder.get(k)??0),0));
-  if(estimatedProfit!==null)estimatedProfit=round(estimatedProfit-estimatedSellerShipping);
+  const estimatedSellerShipping=covered.shipping;
   // Estimated seller disbursement is NOT profit (COGS aren't deducted by TikTok).
   // Settlement totals are attributed to order creation date, not bank payout date.
   const settledByOrder=new Map<string,number>();
   for(const f of finance){const k=`${f.shop_id}:${f.order_id}`;if(periodIds.has(k)&&f.currency==='USD'&&f.settlement_amount!=null&&Number.isFinite(Number(f.settlement_amount)))settledByOrder.set(k,Number(f.settlement_amount));}
   const settledSubtotal=round([...settledByOrder.values()].reduce((n,x)=>n+x,0));
-  const expectedPayout=round(total*0.94-[...shippingByOrder.values()].reduce((n,x)=>n+x,0));
-  const payoutEstimate={expected:expectedPayout,assumedFee:round(total*0.06),recordedShipping:round([...shippingByOrder.values()].reduce((n,x)=>n+x,0)),missingShippingOrders:payable.length-shippingByOrder.size,settledOrderAmount:settledByOrder.size?settledSubtotal:null,settledOrderCount:settledByOrder.size,unsettledOrderCount:Math.max(0,payable.length-settledByOrder.size),actualBankPayout:null as number|null,partial:limited||shippingByOrder.size<payable.length};
+  const expectedPayout=settledByOrder.size?settledSubtotal:null;const recordedFeeRows=finance.filter(f=>periodIds.has(`${f.shop_id}:${f.order_id}`)&&f.currency==='USD'&&f.fee_and_tax_amount!=null&&Number.isFinite(Number(f.fee_and_tax_amount)));
+  const payoutEstimate={expected:expectedPayout,assumedFee:recordedFeeRows.length?round(recordedFeeRows.reduce((n,f)=>n-Number(f.fee_and_tax_amount),0)):null,recordedShipping:round([...shippingByOrder.values()].reduce((n,x)=>n+x,0)),missingShippingOrders:payable.length-shippingByOrder.size,settledOrderAmount:settledByOrder.size?settledSubtotal:null,settledOrderCount:settledByOrder.size,unsettledOrderCount:Math.max(0,payable.length-settledByOrder.size),actualBankPayout:null as number|null,partial:limited||settledByOrder.size<payable.length};
   const shippingTotal=shippingByOrder.size?round([...shippingByOrder.values()].reduce((a,v)=>a+v,0)):null;
   const cancelled=orders.filter(o=>['CANCELLED','CANCELED'].includes(String(o.status).toUpperCase()));
   const refundedStatus=orders.filter(o=>/REFUND/i.test(String(o.status)));
   const orderInsights={cancelledCount:cancelled.length,cancelledSubtotal:round(cancelled.filter(o=>o.currency==='USD'&&o.product_subtotal!=null).reduce((n,o)=>n+Number(o.product_subtotal),0)),refundedStatusCount:refundedStatus.length,shippingTotal,shippingAverage:shippingTotal!=null?round(shippingTotal/shippingByOrder.size):null,shippingOrderCount:shippingByOrder.size,shippingIncomplete:shippingByOrder.size<payable.length||limited};
   const bins=[...bucketMap.entries()].map(([key,b])=>({...b,key,value:round(b.value)}));
-  return NextResponse.json({period,start,end,total,unitsSold,payoutEstimate,orderInsights,importedOrders:orders.length,paidOrders:payable.length,cancelledOrUnpaid:orders.filter(o=>['UNPAID','CANCELLED','CANCELED'].includes(o.status)).length,averageOrder:payable.length?round(total/payable.length):0,bins,topSellers,topProfitItems,limited,profitEstimate:{profit:estimatedProfit,fees:round(estimatedFees),cogs:round(estimatedCOGS),pricedSales:round(pricedProductSales),pricedSkuCount,unpricedSkuCount,productLineCount,feeRate:0.06,shipping:estimatedSellerShipping,shippingCoveredOrders:coveredPricedOrderIds.length,shippingMissingOrders:Math.max(0,pricedOrderIds.size-coveredPricedOrderIds.length),shippingEstimated:shippingByOrder.size>0,partial:unpricedSkuCount>0||limited||productLineCount===0||pricedOrderIds.size!==coveredPricedOrderIds.length},recent:orders.slice(-14).reverse().map(o=>({id:o.order_id,status:o.status,subtotal:o.product_subtotal,currency:o.currency,date:o.created_at,shippingCost:shippingByOrder.get(`${o.shop_id}:${o.order_id}`)??null})),lastSync:all.reduce((a,o)=>o.synced_at&&o.synced_at>a?o.synced_at:a,'')});
+  return NextResponse.json({period,start,end,total,unitsSold,payoutEstimate,orderInsights,importedOrders:orders.length,paidOrders:payable.length,cancelledOrUnpaid:orders.filter(o=>['UNPAID','CANCELLED','CANCELED'].includes(o.status)).length,averageOrder:payable.length?round(total/payable.length):0,bins,topSellers,topProfitItems,limited,profitEstimate:{profit:estimatedProfit,fees:round(estimatedFees),cogs:round(estimatedCOGS),pricedSales:round(pricedProductSales),pricedSkuCount,unpricedSkuCount,productLineCount,feeRate:null,coveredLines:covered.coveredLines,pendingFinanceOrders:covered.pendingOrders,adjustments:covered.adjustments,shipping:estimatedSellerShipping,shippingCoveredOrders:coveredPricedOrderIds.length,shippingMissingOrders:Math.max(0,pricedOrderIds.size-coveredPricedOrderIds.length),shippingEstimated:false,partial:unpricedSkuCount>0||limited||covered.partial||productLineCount===0},recent:orders.slice(-14).reverse().map(o=>({id:o.order_id,status:o.status,subtotal:o.product_subtotal,currency:o.currency,date:o.created_at,shippingCost:shippingByOrder.get(`${o.shop_id}:${o.order_id}`)??null})),lastSync:all.reduce((a,o)=>o.synced_at&&o.synced_at>a?o.synced_at:a,'')});
  }catch(e){return NextResponse.json({error:e instanceof Error?e.message:'Unable to load analytics'},{status:503});}
 }

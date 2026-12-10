@@ -2,7 +2,7 @@
 import {useEffect,useRef,useState} from 'react';
 
 type TopProduct={skuId:string;name:string;image:string|null;quantity:number;profit:number};
-export type CardData={summary?:{title:string;subtitle:string;salesLabel:string;profitLabel:string;footer:string;filenamePrefix:string};start:string;end:string;total:number;paidOrders:number;unitsSold:number;topSellers:{name:string;quantity:number;sales:number;image:string|null}[];topProfitItems?:TopProduct[];profitEstimate?:{profit:number|null;partial:boolean;unpricedSkuCount:number;shippingMissingOrders:number};payoutEstimate?:{expected:number;assumedFee:number;recordedShipping:number;missingShippingOrders:number;settledOrderAmount:number|null;settledOrderCount:number;unsettledOrderCount:number;actualBankPayout:number|null;partial:boolean};limited:boolean};
+export type CardData={summary?:{title:string;subtitle:string;salesLabel:string;profitLabel:string;footer:string;filenamePrefix:string};start:string;end:string;total:number;paidOrders:number;unitsSold:number;topSellers:{name:string;quantity:number;sales:number;image:string|null}[];topProfitItems?:TopProduct[];profitEstimate?:{profit:number|null;partial:boolean;unpricedSkuCount:number;shippingMissingOrders:number};payoutEstimate?:{expected:number|null;assumedFee:number|null;recordedShipping:number;missingShippingOrders:number;settledOrderAmount:number|null;settledOrderCount:number;unsettledOrderCount:number;actualBankPayout:number|null;partial:boolean};limited:boolean};
 type Theme={id:string;label:string;color:string;soft:string};
 const THEMES:Theme[]=[
  {id:'iris',label:'Iris',color:'#B38BFF',soft:'#7757D6'},
