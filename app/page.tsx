@@ -46,7 +46,7 @@ const navGroups:{title:string;items:{id:Tab;label:string}[]}[]=[
  {title:'WORKSPACE',items:[{id:'combined',label:'Combined Analytics'}]},
  {title:'TIKTOK SHOP',items:[{id:'overview',label:'Overview'},{id:'orders',label:'Orders'},{id:'products',label:'Products & COGS'},{id:'finance',label:'Profit & Expenses'},{id:'tiktok-calculator',label:'Profit calculator'},{id:'payouts',label:'Payouts'}]},
  {title:'WHATNOT',items:[{id:'whatnot',label:'Whatnot Overview'}]},
- {title:'WALMART',items:[{id:'walmart',label:'Walmart Overview'},{id:'walmart-refunds',label:'Refunds & returns'},{id:'walmart-payouts',label:'Payouts'},{id:'inventory',label:'Inventory'},{id:'wfs',label:'WFS stock'},{id:'wfs-shipments',label:'WFS shipments'},{id:'wfs-calculator',label:'WFS calculator'},{id:'walmart-repricing',label:'Repricing'}]},
+ {title:'WALMART',items:[{id:'walmart',label:'Walmart Overview'},{id:'walmart-payouts',label:'Payouts'},{id:'wfs',label:'WFS stock'},{id:'wfs-shipments',label:'WFS shipments'},{id:'wfs-calculator',label:'WFS calculator'},{id:'walmart-repricing',label:'Repricing'}]},
  {title:'EBAY',items:[{id:'ebay',label:'eBay Overview'},{id:'ebay-calculator',label:'Fee calculator'}]},
  {title:'SETTINGS',items:[{id:'connections',label:'Connections'},{id:'settings',label:'Automatic updates'},{id:'webhooks',label:'Webhooks'}]}
 ];
@@ -111,7 +111,7 @@ export default function Home(){
  const [ebayNotice,setEbayNotice]=useState<AuthMessage|null>(null);
  const [tab,setActiveTab]=useState<Tab>('combined'),[period,setPeriod]=useState<Period>('week');
  const setTab=useCallback((next:Tab)=>{setActiveTab(next);if(window.location.hash!==`#${next}`)window.history.pushState(null,'',`#${next}`);},[]);
- useEffect(()=>{const readPage=()=>{const id=window.location.hash.slice(1);setActiveTab(nav.some(n=>n.id===id)?id as Tab:'combined');};readPage();window.addEventListener('hashchange',readPage);window.addEventListener('popstate',readPage);return()=>{window.removeEventListener('hashchange',readPage);window.removeEventListener('popstate',readPage);};},[]);
+ useEffect(()=>{const readPage=()=>{const id=window.location.hash.slice(1);setActiveTab(id==='walmart-refunds'?'walmart':id==='inventory'?'wfs':nav.some(n=>n.id===id)?id as Tab:'combined');};readPage();window.addEventListener('hashchange',readPage);window.addEventListener('popstate',readPage);return()=>{window.removeEventListener('hashchange',readPage);window.removeEventListener('popstate',readPage);};},[]);
  const [shareOpen,setShareOpen]=useState(false);
  const [theme,setTheme]=useState<'dark'|'light'>('dark');
  useEffect(()=>{try{const saved=window.localStorage.getItem('soul-theme');if(saved==='light')setTheme('light');}catch{}},[]);
@@ -172,7 +172,7 @@ export default function Home(){
  {tab==='combined'&&<CombinedAnalytics analytics={analytics} tiktokConnected={tiktokConnected} onNavigate={setTab}/>}
  {tab==='whatnot'&&<WhatnotDashboard/>}
  {tab==='walmart-payouts'&&<WalmartPayouts/>}
- {(tab==='walmart'||tab==='walmart-refunds')&&<WalmartDashboard view={tab==='walmart-refunds'?'refunds':'overview'} onShowRefunds={()=>setTab('walmart-refunds')}/>}
+ {(tab==='walmart'||tab==='walmart-refunds')&&<WalmartDashboard view={tab==='walmart-refunds'?'refunds':'overview'}/>}
  {tab==='walmart-repricing'&&<WalmartRepricing/>}
  {tab==='inventory'&&<WalmartInventory onNavigate={setTab}/>}
  {tab==='wfs'&&<WalmartWfsPage/>}
