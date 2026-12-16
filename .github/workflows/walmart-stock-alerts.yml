@@ -1,0 +1,24 @@
+name: Walmart stock alerts
+on:
+  pull_request:
+    paths:
+      - 'lib/walmart-stock-*'
+      - 'lib/walmart-wfs-sync.ts'
+      - 'supabase/walmart_stock_alerts.sql'
+      - 'supabase/walmart_wfs_inventory.sql'
+      - 'app/api/notifications/sales/cron/route.ts'
+      - 'tests/walmart-stock-*'
+      - '.github/workflows/walmart-stock-alerts.yml'
+permissions:
+  contents: read
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm install --no-package-lock
+      - run: node --experimental-strip-types --test tests/walmart-stock-alerts.test.mjs tests/walmart-stock-alerts-sql.test.mjs tests/walmart-wfs-sync.test.mjs tests/walmart-sale-routes.test.mjs
+      - run: npm run build

@@ -1,3 +1,4 @@
+import {deliverWalmartStockAlert} from '../../../../../lib/walmart-stock-alerts';
 import {NextRequest,NextResponse} from 'next/server';
 import {db} from '../../../../../lib/tiktok';
 import {decrypt} from '../../../../../lib/tiktok-orders';
@@ -42,7 +43,8 @@ export async function GET(req:NextRequest){
    }
   }catch{errors.push('Sale notification processing failed. Check settings and delivery history.');}
   finally{await client.from('walmart_sale_alert_settings').update({last_error:errors.length?errors.join(' '):null,lock_token:null,locked_until:null}).eq('owner_id',job.owner_id).eq('lock_token',token);}
-  return {sent,...(errors.length?{errors}:{})};
+  const stockAlert=Date.now()-started<42000?await deliverWalmartStockAlert(job.owner_id):{state:'deferred'};
+  return {sent,stockAlert,...(errors.length?{errors}:{})};
  }));return NextResponse.json({results});
  }catch{return NextResponse.json({error:'Automatic sale checks unavailable. Run the sale alert SQL setup.'},{status:503});}
 }
