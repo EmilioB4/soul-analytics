@@ -18,12 +18,10 @@ import EbayDashboard from './EbayDashboard';
 import EbayFeeCalculator from './EbayFeeCalculator';
 import TikTokProfitCalculator from './TikTokProfitCalculator';
 import AuthNotice,{type AuthMessage} from './AuthNotice';
-import WalmartSaleAlerts from './WalmartSaleAlerts';
-import WalmartDailySummary from './WalmartDailySummary';
+import WebhookCenter from './WebhookCenter';
 import AccountLogin from './AccountLogin';
 import {createAccessGuard} from '../lib/account-access';
 import AutomaticOrderSync from './AutomaticOrderSync';
-import PayoutNotifications from './PayoutNotifications';
 import WhatnotDashboard from './WhatnotDashboard';
 import WalmartDashboard from './WalmartDashboard';
 import WalmartPayouts from './WalmartPayouts';
@@ -267,11 +265,9 @@ export default function Home(){
  {tab==='settings'&&<section className="surface settingsPanel"><h2>Seller connections</h2><p className="muted">Manage eBay, Walmart, TikTok Shop and Whatnot in Connections.</p><button className="outlineBtn" onClick={()=>setTab('connections')}>Open Connections ↗</button></section>}
  {tab==='ebay'&&<EbayDashboard/>}
  <AuthNotice notice={ebayNotice}/>
- {tab==='webhooks'&&<WalmartDailySummary/>}
- {tab==='webhooks'&&<WalmartSaleAlerts/>}
+ {tab==='webhooks'&&<WebhookCenter/>}
  {tab==='settings'&&<AutomationStatus/>}
  {tab==='settings'&&<AutomaticOrderSync/>}
- {tab==='webhooks'&&<PayoutNotifications/>}
  {tab==='connections'&&<section id="connect-tiktok" className="surface settingsPanel"><div className="surfaceHeader"><div><div className="eyebrow">CONNECTED SERVICES</div><h2>TikTok Shop</h2><p className="muted">Secure OAuth connection for your seller account</p></div><span className={`connectBadge ${tiktokConnected?'connected':''}`}>{tiktokConnected?'● Authorized':'Not authorized'}</span></div><div className="settingsActions"><button className="primaryBtn" onClick={connectTiktok} disabled={tiktokBusy}>{tiktokBusy?'Opening TikTok…':tiktokConnected?'Reauthorize TikTok Shop':'Connect TikTok Shop'}</button><button className="outlineBtn" onClick={syncOrders} disabled={syncBusy||!tiktokConnected}>{syncBusy?'Syncing…':'Sync last 30 days of orders'}</button></div>{tiktokMessage&&<div className="alertBox">{tiktokMessage}</div>}{syncMessage&&<div className="alertBox">{syncMessage}</div>}<div className="settingsMeta"><div><span>Authorization</span><strong>{tiktokConnected?'Connected':'Not connected'}</strong></div><div><span>Latest imported order sync</span><strong>{analytics?.lastSync?new Date(analytics.lastSync).toLocaleString():'Not available'}</strong></div><div><span>Automatic background sync</span><strong>Manage in Settings → Automatic updates</strong></div></div><ConnectionCheck platform="tiktok" disabled={!tiktokConnected}/></section>}
  {tab==='connections'&&<div id="connect-whatnot"><WhatnotConnection/></div>}
  <footer className="workspaceFooter"><details><summary>About these figures</summary><p>{tab==='connections'?'Connections belong to your signed-in account. Credentials are encrypted.':tab==='ebay'?'eBay uses imported financial posting dates, actual net charges and entered costs. Later adjustments and outside expenses can change profit.':['overview','orders','products','finance','payouts'].includes(tab)?'TikTok product subtotals are not GMV or payouts. Dashboard profit uses imported order settlements after recorded charges, minus saved or FIFO product costs. Missing costs can make estimates partial.':'Figures reflect imported records and entered costs. Review each channel’s calculation details for coverage, fee estimates and missing costs. Payouts are not additional sales.'}</p></details></footer>

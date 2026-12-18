@@ -1,3 +1,4 @@
+import {platformSaleSyncOwner} from '../../../../../lib/platform-sale-sync-auth';
 import {NextRequest,NextResponse} from 'next/server';
 import {syncRequestOwner} from '../../../../../lib/order-sync-auth';
 import {db} from '../../../../../lib/tiktok';
@@ -6,7 +7,7 @@ export const runtime='nodejs';
 export const maxDuration=60;
 export async function POST(req:NextRequest){
  try{
-  const user=await syncRequestOwner(req,'tiktok');
+  const user=await (req.headers.has('x-soul-platform-sale-lease')?platformSaleSyncOwner(req,'tiktok'):syncRequestOwner(req,'tiktok'));
   if(!user)return NextResponse.json({error:'Unauthorized'},{status:401});
   const client=db();
   const {data:connection,error:connectionError}=await client.from('tiktok_connections').select('owner_id,access_token_encrypted,refresh_token_encrypted,access_expires_at,refresh_expires_at').eq('owner_id',user.id).maybeSingle();
