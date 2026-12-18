@@ -1,3 +1,4 @@
+import {platformSaleSyncOwner} from '../../../../../lib/platform-sale-sync-auth';
 import {NextRequest,NextResponse} from 'next/server';
 import {owner,db} from '../../../../../lib/tiktok';
 import {ebayAccessToken,ebayGet} from '../../../../../lib/ebay-api';
@@ -6,7 +7,7 @@ import {newYorkMidnight} from '../../../../../lib/walmart-period';
 import {ebayDateRange,type EbayPeriod} from '../../../../../lib/ebay-period';
 export const runtime='nodejs';export const maxDuration=60;
 export async function POST(req:NextRequest){
- const user=await owner(req.headers.get('authorization'));if(!user)return NextResponse.json({error:'Unauthorized'},{status:401});
+ const user=await (req.headers.has('x-soul-platform-sale-lease')?platformSaleSyncOwner(req,'ebay'):owner(req.headers.get('authorization')));if(!user)return NextResponse.json({error:'Unauthorized'},{status:401});
  const client=db(),lease=crypto.randomUUID();let accountId='';
  try{
   const input=await req.json().catch(()=>({})),period=input.period||'30';if(!['today','yesterday','7','30','90','ytd'].includes(period))return NextResponse.json({error:'Invalid period.'},{status:400});

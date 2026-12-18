@@ -1,0 +1,31 @@
+name: Platform webhook center
+on:
+  pull_request:
+    paths:
+      - 'app/WebhookCenter*'
+      - 'app/PlatformSaleWebhook.tsx'
+      - 'app/PlatformPayoutDestination*'
+      - 'app/api/notifications/platform-sales/**'
+      - 'app/api/notifications/payouts/destination/**'
+      - 'app/api/tiktok/orders/sync/route.ts'
+      - 'app/api/ebay/orders/sync/route.ts'
+      - 'lib/platform-sale-*'
+      - 'lib/payout-destinations.ts'
+      - 'lib/payout-alerts.ts'
+      - 'supabase/platform_*.sql'
+      - 'tests/platform-sale-*'
+      - 'tests/payout-destinations*'
+      - '.github/workflows/platform-webhooks.yml'
+permissions:
+  contents: read
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm install --no-package-lock
+      - run: node --experimental-strip-types --test tests/platform-sale-*.test.mjs tests/payout-destinations*.test.mjs tests/payout-alerts.test.mjs tests/payout-routes.test.mjs tests/order-auto-sync.test.mjs tests/ebay-routes.test.mjs tests/ebay-sync-coverage.test.mjs
+      - run: npm run build
