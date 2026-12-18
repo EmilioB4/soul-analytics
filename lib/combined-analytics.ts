@@ -1,6 +1,6 @@
-export type ChannelId='tiktok'|'whatnot'|'walmart'|'ebay';
+export type ChannelId='amazon'|'tiktok'|'whatnot'|'walmart'|'ebay';
 export type ChannelSummary={id:ChannelId;name:string;available:boolean;active:boolean;sales:number|null;orders:number|null;cogs:number|null;deductions:number|null;profit:number|null;profitSales?:number|null;partial:boolean;notes:string[];series:{date:string;amount:number}[]};
-export const channelNames:Record<ChannelId,string>={tiktok:'TikTok Shop',whatnot:'Whatnot',walmart:'Walmart',ebay:'eBay'};
+export const channelNames:Record<ChannelId,string>={amazon:'Amazon',tiktok:'TikTok Shop',whatnot:'Whatnot',walmart:'Walmart',ebay:'eBay'};
 const round=(v:number)=>Math.round((v+Number.EPSILON)*100)/100;
 export function combinedTotals(channels:ChannelSummary[]){
  const included=channels.filter(c=>c.available&&c.active);

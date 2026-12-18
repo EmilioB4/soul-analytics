@@ -1,0 +1,26 @@
+name: Amazon profit tracker
+on:
+  pull_request:
+    paths:
+      - 'lib/amazon-finance.ts'
+      - 'app/AmazonDashboard*'
+      - 'app/api/amazon/**'
+      - 'app/api/combined/amazon/**'
+      - 'supabase/amazon_profit_tracker.sql'
+      - 'lib/combined-analytics.ts'
+      - 'app/CombinedAnalytics.tsx'
+      - 'tests/amazon-*'
+      - '.github/workflows/amazon-profit.yml'
+permissions:
+  contents: read
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm install --no-package-lock
+      - run: node --experimental-strip-types --test tests/amazon-finance.test.mjs tests/amazon-routes.test.mjs tests/amazon-sql.test.mjs tests/combined-analytics.test.mjs tests/profit-ratios.test.mjs
+      - run: npm run build
