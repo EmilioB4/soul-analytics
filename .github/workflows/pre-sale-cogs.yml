@@ -1,0 +1,27 @@
+name: Product costs before sale
+on:
+  pull_request:
+    paths:
+      - 'app/ProductCostManager*'
+      - 'app/EbayListings.tsx'
+      - 'app/api/product-costs/**'
+      - 'lib/product-cost-store.ts'
+      - 'lib/whatnot-item-profit.ts'
+      - 'lib/platform-sale-sources.ts'
+      - 'supabase/whatnot_product_costs.sql'
+      - 'tests/pre-sale-cogs.test.mjs'
+      - 'tests/whatnot-product-costs-sql.test.mjs'
+      - '.github/workflows/pre-sale-cogs.yml'
+permissions:
+  contents: read
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm install --no-package-lock
+      - run: node --experimental-strip-types --test tests/pre-sale-cogs.test.mjs tests/whatnot-product-costs-sql.test.mjs tests/platform-sale-sources.test.mjs tests/platform-sale-alerts.test.mjs
+      - run: npm run build
